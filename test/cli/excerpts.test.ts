@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { bodyOffset, passageSelection } from "../../src/excerpt-model.js";
+import { bodyOffset, passageSelection } from "@enso-app/core";
 import { fixtureTarget, requestPath, requestBody, calls, run, setupCliTest, tempDir } from "../support/cli-harness.js";
 
 setupCliTest();

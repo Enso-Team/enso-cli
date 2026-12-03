@@ -50,7 +50,7 @@ const portalUpdate = z.object({ ...nodeVisual, kind: z.literal("portal"), mode: 
 const portalRemove = z.object({ kind: z.literal("portal"), mode: z.literal("remove"), selector }).strict();
 const intentNode = z.union([notePlace, noteUpdate, noteRemove, portalCreate, portalUpdate, portalRemove]);
 
-const linkVisual = { label: z.string().nullable().optional(), color: visualColorSchema.nullable().optional(), direction: linkDirectionSchema.optional(), lineStyle: lineStyleSchema.optional(), labelFontSize: labelFontSizeSchema.optional() };
+const linkVisual = { label: z.string().nullable().optional(), color: visualColorSchema.nullable().optional(), direction: linkDirectionSchema.optional(), lineStyle: lineStyleSchema.optional(), labelFontSize: labelFontSizeSchema.optional(), bend: worldPointSchema.optional(), labelOffset: worldPointSchema.optional() };
 /** Zero-based entry in the Link's `mentions`, the sentence in the source Note the Link points at. */
 const mentionIndex = z.number().int().min(0).optional();
 const linkCreate = z.object({ mode: z.literal("create"), source: selector, target: selector, mentionIndex, ...linkVisual }).strict();
@@ -441,7 +441,9 @@ function compareRequestedFields(
     const observed = actual?.[field];
     const equal = typeof expected === "number" && typeof observed === "number"
       ? Math.abs(expected - observed) <= 0.000001
-      : field === "color" && typeof expected === "string" && typeof observed === "string"
+      : isPoint(expected)
+        ? isPoint(observed) && Math.abs(expected.x - observed.x) <= 0.000001 && Math.abs(expected.y - observed.y) <= 0.000001
+        : field === "color" && typeof expected === "string" && typeof observed === "string"
         ? expected.trim().toLowerCase() === observed.trim().toLowerCase()
         : expected === observed;
     if (!equal) mismatches.push(prefix + ":" + field);
@@ -507,8 +509,12 @@ function markWriteOperation(mark: Exclude<CanvasIntent["marks"][number], { mode:
   return Object.keys(fields).length > 0 ? { type: "mark.update", id: mark.id, ...fields } : undefined;
 }
 
-function linkVisualValues(link: { label?: string | null; color?: string | null; direction?: string; lineStyle?: string; labelFontSize?: number }): Record<string, unknown> {
-  return { label: link.label, color: link.color, direction: link.direction, lineStyle: link.lineStyle, labelFontSize: link.labelFontSize };
+function isPoint(value: unknown): value is { x: number; y: number } {
+  return typeof value === "object" && value !== null && typeof (value as { x?: unknown }).x === "number" && typeof (value as { y?: unknown }).y === "number";
+}
+
+function linkVisualValues(link: { label?: string | null; color?: string | null; direction?: string; lineStyle?: string; labelFontSize?: number; bend?: { x: number; y: number }; labelOffset?: { x: number; y: number } }): Record<string, unknown> {
+  return { label: link.label, color: link.color, direction: link.direction, lineStyle: link.lineStyle, labelFontSize: link.labelFontSize, bend: link.bend, labelOffset: link.labelOffset };
 }
 function readArray<T>(context: unknown, key: string): T[] {
   if (!context || typeof context !== "object") return [];

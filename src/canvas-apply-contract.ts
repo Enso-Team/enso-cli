@@ -32,8 +32,10 @@ export const canvasApplyContract = {
       direction: ["directed", "undirected", "bidirectional"],
       lineStyle: lineStyleSchema.options,
       mentionIndex: "zero-based entry in the Link's mentions: the sentence in the source Note the Link points at. Two Nodes can share several Links, each on its own sentence",
-      create: { identity: "source/target pair, plus mentionIndex when given; without it a pair that already shows a Link is left alone", required: ["mode", "source", "target"], optional: ["mentionIndex", "label", "color", "direction", "lineStyle", "labelFontSize"] },
-      update: { identity: "app Link UUID", required: ["mode", "id"], optional: ["label", "color", "direction", "lineStyle", "labelFontSize", "source", "target", "targetPosition"] },
+      bend: "{x, y} world points from the straight Link's midpoint to the point its curve passes through: at most 42 along the Link and 240 across it. Growth bends Links that would run behind a card or put their label on one",
+      labelOffset: "{x, y} world points the label slides from the curve's midpoint: at most 56 across the Link, and along it at most 96 or half the Link less 48",
+      create: { identity: "source/target pair, plus mentionIndex when given; without it a pair that already shows a Link is left alone", required: ["mode", "source", "target"], optional: ["mentionIndex", "label", "color", "direction", "lineStyle", "labelFontSize", "bend", "labelOffset"] },
+      update: { identity: "app Link UUID", required: ["mode", "id"], optional: ["label", "color", "direction", "lineStyle", "labelFontSize", "bend", "labelOffset", "source", "target", "targetPosition"] },
       remove: { identity: "app Link UUID", required: ["mode", "id"], preservesRelationProse: true }
     },
     primitives: {

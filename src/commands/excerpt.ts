@@ -3,7 +3,8 @@ import { Command, InvalidArgumentError } from "commander";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BridgeClient, type RequestOptions } from "../client.js";
-import { passageSelection, requireExcerptSupport } from "../excerpt-model.js";
+import { passageSelection } from "@enso-app/core";
+import { requireExcerptSupport } from "../excerpt-model.js";
 import { indexedNoteID } from "../vault-index.js";
 
 type PlacementOptions = { x?: number; y?: number; width?: number; fontSize?: number; align?: string; dryRun?: boolean };
