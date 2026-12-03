@@ -160,6 +160,13 @@ describe("raw operations that move nodes", () => {
     expect(plan.intent.links).toEqual([{ mode: "update", id: skip.id, bend: { x: 0, y: 0 } }]);
   });
 
+  it("an intent that moves a node brings its Links' labels home", () => {
+    const slid = { ...skip, targetNodeID: "b", labelOffset: { x: 0, y: 40 } };
+    const intent = parseCanvasIntent({ canvas: "current", nodes: [{ kind: "note", mode: "update", selector: "a", x: 0, y: -100 }] });
+    const plan = planGrowth(intent, { nodes: [node("a", 0), node("b", 400)], links: [slid] }, undefined, CANVAS, 1_000);
+    expect(plan.intent.links).toEqual([{ mode: "update", id: skip.id, bend: { x: 0, y: 0 }, labelOffset: { x: 0, y: 0 } }]);
+  });
+
   it("leave Links straight on an app that does not report bends", () => {
     const { bend: _bend, ...unbent } = skip;
     expect(rebendLinks({ nodes: [node("a", 0), node("b", 400), node("c", 800)], links: [unbent] }, ["c"])).toEqual([]);

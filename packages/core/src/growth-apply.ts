@@ -813,7 +813,7 @@ export function rebendLinks(context: unknown, movedNodeSelectors: string[]): Arr
 
 /**
  * Whether the app bends Links for agents. An app that does reports `bend` on every Link between
- * two Nodes, so a Canvas with such Links shows it; on a Canvas without them, Links stay straight.
+ * two Nodes, so a Canvas with such Links shows it. On a Canvas without them, Links stay straight.
  */
 function appBends(canvas: Canvas): boolean {
   const between = canvas.links.filter((link) => typeof link.targetNodeID === "string" && link.type !== "excerpt" && link.type !== "mark");
@@ -835,9 +835,9 @@ function chooseBends(scene: ReturnType<typeof drawingAfter>, extraAnnotations: W
     const labels = drawn.filter((_other, other) => other !== index).flatMap((other) => other.label ?? []);
     if (!fresh(link) && linkReads(drawn[index], link.boxes, blocks, labels, regions)) return;
     const found = readableBend(link.ends, link.boxes, link.label, link.fontSize, blocks, labels, regions);
-    if (!found || (fresh(link) && sameBend(found.bend, link.bend))) return;
+    const offsetLabel = link.labelOffset !== undefined && !sameBend({ x: 0, y: 0 }, link.labelOffset);
+    if (!found || (fresh(link) && sameBend(found.bend, link.bend) && !offsetLabel)) return;
     drawn[index] = found.link;
-    const offsetLabel = link.labelOffset && (link.labelOffset.x !== 0 || link.labelOffset.y !== 0);
     bends.set(index, { bend: found.bend, ...(offsetLabel ? { labelOffset: { x: 0, y: 0 } } : {}) });
   });
   return bends;
