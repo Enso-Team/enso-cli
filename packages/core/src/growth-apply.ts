@@ -42,7 +42,7 @@ export type GrowthPlan = { intent: CanvasIntent; growth: Growth | undefined; rep
 
 type Point = { x: number; y: number };
 type Item = Record<string, unknown>;
-type LabelledEdge = GrowthEdge & { label?: string; fontSize?: number };
+type LabelledEdge = GrowthEdge & { label?: string; fontSize?: number; bend?: Point; labelOffset?: Point };
 type Geometry = typeof CARD_GEOMETRY | typeof SYMBOL_GEOMETRY;
 /** `touched` Regions are the ones this write declares, adds members to, removes members from, or moves members of. Only they are written. */
 type Region = { title: string; id?: string; color?: string | null; base?: WorldBox; drawn: boolean; declared: boolean; touched: boolean; members: Set<string> };
@@ -182,7 +182,7 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
     if (edge.from === key || edge.to === key || edge.from === edge.to) return [];
     const source = boxOf(edge.from, placed);
     const target = boxOf(edge.to, placed);
-    return source && target ? [drawnLink([edge.from, edge.to], source, target, edge.label, edge.fontSize)] : [];
+    return source && target ? [drawnLink([edge.from, edge.to], source, target, edge.label, edge.fontSize, edge.bend, edge.labelOffset)] : [];
   });
   const problems = (spot: GrowthSpot, key: string, placed: ReadonlyMap<string, GrowthNode>): number => {
     const box = nodeBox(toWorld(spot));
@@ -502,7 +502,7 @@ function graphEdges(intent: CanvasIntent, canvas: Canvas, tracked: (selector: st
     const from = byId(link.sourceNodeID);
     const to = byId(link.targetNodeID);
     const label = typeof link.displayLabel === "string" ? link.displayLabel : typeof link.label === "string" ? link.label : undefined;
-    return from && to ? [{ from, to, label, fontSize: typeof link.labelFontSize === "number" ? link.labelFontSize : undefined }] : [];
+    return from && to ? [{ from, to, label, fontSize: typeof link.labelFontSize === "number" ? link.labelFontSize : undefined, bend: pointOf(link.bend), labelOffset: pointOf(link.labelOffset) }] : [];
   });
   const created = intent.links.flatMap((link) => {
     if (link.mode !== "create") return [];
@@ -866,11 +866,11 @@ function stackLane(point: Point, geometry: Geometry, direction: Direction, items
   }
   const height = boxes.length === 0 ? 0 : boxes[boxes.length - 1].maxY;
   const width = Math.max(0, ...boxes.map((box) => box.maxX));
-  const gap = ANNOTATION_GEOMETRY.gap;
-  const origin = side === "right" ? { x: point.x + geometry.nodeWidth / 2 + gap, y: point.y - geometry.nodeHeight / 2 }
-    : side === "left" ? { x: point.x - geometry.nodeWidth / 2 - gap - width, y: point.y - geometry.nodeHeight / 2 }
-    : side === "below" ? { x: point.x - geometry.nodeWidth / 2, y: point.y + geometry.nodeHeight / 2 + gap }
-    : { x: point.x - geometry.nodeWidth / 2, y: point.y - geometry.nodeHeight / 2 - gap - height };
+  const reach = ANNOTATION_GEOMETRY.reach;
+  const origin = side === "right" ? { x: point.x + geometry.nodeWidth / 2 + reach, y: point.y - geometry.nodeHeight / 2 }
+    : side === "left" ? { x: point.x - geometry.nodeWidth / 2 - reach - width, y: point.y - geometry.nodeHeight / 2 }
+    : side === "below" ? { x: point.x - geometry.nodeWidth / 2, y: point.y + geometry.nodeHeight / 2 + reach }
+    : { x: point.x - geometry.nodeWidth / 2, y: point.y - geometry.nodeHeight / 2 - reach - height };
   return boxes.map((box) => ({ minX: box.minX + origin.x, minY: box.minY + origin.y, maxX: box.maxX + origin.x, maxY: box.maxY + origin.y }));
 }
 

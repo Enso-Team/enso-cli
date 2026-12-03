@@ -71,7 +71,7 @@ describe("layout annotations", () => {
     expect(excerpts).toEqual([{
       note: "Delete a Canvas",
       text: "The server hides it from everyone.",
-      x: canvas.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap,
+      x: canvas.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach,
       y: canvas.y - CARD_GEOMETRY.nodeHeight / 2,
       width: ANNOTATION_GEOMETRY.width
     }]);
@@ -79,7 +79,7 @@ describe("layout annotations", () => {
     expect(marks).toContainEqual({
       mode: "create",
       text: "Only the owner's delete reaches the server.",
-      x: server.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap,
+      x: server.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach,
       y: server.y - CARD_GEOMETRY.nodeHeight / 2,
       width: ANNOTATION_GEOMETRY.width,
       connect: ["Server canvas list"]
@@ -91,7 +91,7 @@ describe("layout annotations", () => {
     const canvas = nodes.find((node) => node.note === "Delete a Canvas")!;
     expect(excerpts[0]).toMatchObject({
       x: canvas.x - CARD_GEOMETRY.nodeWidth / 2,
-      y: canvas.y + CARD_GEOMETRY.nodeHeight / 2 + ANNOTATION_GEOMETRY.gap,
+      y: canvas.y + CARD_GEOMETRY.nodeHeight / 2 + ANNOTATION_GEOMETRY.reach,
       width: CARD_GEOMETRY.colStep - 2 * ANNOTATION_GEOMETRY.gap
     });
   });
@@ -214,7 +214,7 @@ describe("layout annotations", () => {
     const placed = data.excerpts[0];
     expect(body).toMatchObject({ selection: { noteID: NOTE, capturedMarkdown: "The server hides it from everyone." }, x: placed.x, y: placed.y });
     const canvasNode = nodes.find((node) => node.title === "Delete a Canvas")!.position as { x: number; y: number };
-    expect(placed.x).toBe(canvasNode.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap);
+    expect(placed.x).toBe(canvasNode.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach);
     const resize = calls.find((call) => new URL(call.url).pathname === `/v1/excerpts/${EXCERPT}`)!;
     expect(resize.init.method).toBe("PUT");
     expect(JSON.parse(String(resize.init.body))).toMatchObject({ width: ANNOTATION_GEOMETRY.width });

@@ -1,4 +1,4 @@
-import { growthSteps, CANVAS_WORLD_HOME, CARD_GEOMETRY } from "@enso-app/core";
+import { growthSteps, CANVAS_WORLD_HOME, CARD_GEOMETRY, ANNOTATION_GEOMETRY } from "@enso-app/core";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -84,7 +84,7 @@ describe("canvas apply growth", () => {
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout).data.appliedBatches).toEqual([{ name: "nodePortalWrites", count: 1 }, { name: "excerpts", count: 1 }]);
     const excerpt = calls.find((call) => new URL(call.url).pathname === "/v1/excerpts")!;
-    expect(requestBody(excerpt)).toMatchObject({ x: state.nodes[0].position.x + CARD_GEOMETRY.nodeWidth / 2 + 24, y: state.nodes[0].position.y - CARD_GEOMETRY.nodeHeight / 2 });
+    expect(requestBody(excerpt)).toMatchObject({ x: state.nodes[0].position.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach, y: state.nodes[0].position.y - CARD_GEOMETRY.nodeHeight / 2 });
     expect(operations().map((operation) => operation.type)).toEqual(["node.create"]);
   });
 
@@ -99,7 +99,7 @@ describe("canvas apply growth", () => {
     const node = state.nodes[0].position;
     expect(Math.abs(node.x - CANVAS_WORLD_HOME.x)).toBeLessThan(CARD_GEOMETRY.nodeWidth);
     const excerpt = calls.find((call) => new URL(call.url).pathname === "/v1/excerpts")!;
-    expect(requestBody(excerpt)).toMatchObject({ x: node.x + CARD_GEOMETRY.nodeWidth / 2 + 24, y: node.y - CARD_GEOMETRY.nodeHeight / 2 });
+    expect(requestBody(excerpt)).toMatchObject({ x: node.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach, y: node.y - CARD_GEOMETRY.nodeHeight / 2 });
   });
 
   it("saves the growth for the Nodes that landed when the excerpts phase fails", async () => {

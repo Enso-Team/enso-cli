@@ -145,7 +145,7 @@ describe("growth on canvas apply", () => {
     }), { nodes: [] }, undefined, CANVAS, 0);
     const node = plan.intent.nodes[0] as { x: number; y: number };
     const excerpt = plan.intent.excerpts[0] as { x: number; y: number; width: number };
-    expect(excerpt).toMatchObject({ x: node.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap, y: node.y - CARD_GEOMETRY.nodeHeight / 2, width: ANNOTATION_GEOMETRY.width });
+    expect(excerpt).toMatchObject({ x: node.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach, y: node.y - CARD_GEOMETRY.nodeHeight / 2, width: ANNOTATION_GEOMETRY.width });
     const [connected, free] = plan.intent.marks as Array<{ x: number; y: number }>;
     expect(connected.x).toBe(excerpt.x);
     expect(connected.y).toBeGreaterThan(excerpt.y);
@@ -295,7 +295,7 @@ describe("growth with Regions", () => {
   it("grows a Region around an Excerpt its member already shows", () => {
     const first = planGrowth(parseCanvasIntent({ canvas: "current", nodes: [place("A", { in: "Store" })] }), { nodes: [] }, undefined, CANVAS, 0);
     const created = boxOf(first.intent.primitives[0] as Record<string, any>);
-    const lane = { x: CANVAS_WORLD_HOME.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap, y: CANVAS_WORLD_HOME.y - CARD_GEOMETRY.nodeHeight / 2, width: ANNOTATION_GEOMETRY.width, height: 220 };
+    const lane = { x: CANVAS_WORLD_HOME.x + CARD_GEOMETRY.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach, y: CANVAS_WORLD_HOME.y - CARD_GEOMETRY.nodeHeight / 2, width: ANNOTATION_GEOMETRY.width, height: 220 };
     const canvas = {
       nodes: [{ id: "a", title: "A", position: { ...CANVAS_WORLD_HOME } }],
       diagramPrimitives: [group(created, "Store")],
