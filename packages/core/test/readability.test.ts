@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCanvasIntent } from "../src/canvas-intent.js";
 import { growthSteps, planGrowth, rebendLinks, type Growth } from "../src/growth-apply.js";
-import { CARD_GEOMETRY } from "../src/layout.js";
+import { CARD_GEOMETRY, SYMBOL_GEOMETRY } from "../src/layout.js";
 import { markWorldBox } from "../src/mark-model.js";
 import { ANNOTATION_END_GAP, ANNOTATION_REACH, SHORTEST_SHAFT, clearOfLinks, drawnLink, labelBox, linkCurve, linkReads, passesBehind, shaftLength, type DrawnLink } from "../src/readability.js";
 import { centeredBox, type WorldBox } from "../src/world-box.js";
@@ -157,6 +157,24 @@ describe("growth keeps every part readable", () => {
     const talks = drawnLink(["Client", "Server"], centeredBox({ x: 0, y: 0 }, 220, 140), centeredBox({ x: 0, y: 600 }, 220, 140), "talks to", undefined, bend);
     expect(plan.intent.links.filter((link) => link.mode === "update")).toEqual([]);
     expect(clearOfLinks("Cache", centeredBox(cache, CARD_GEOMETRY.nodeWidth, CARD_GEOMETRY.nodeHeight), [talks])).toBe(true);
+  });
+
+  it("gives a card's excerpt a full reach in a growth that began with a symbol", () => {
+    const first = planGrowth(parseCanvasIntent({ canvas: "current", direction: "LR", nodes: [{ kind: "note", mode: "place", note: "App", appearance: "mobileApp" }] }), { nodes: [], links: [], excerpts: [] }, undefined, CANVAS, 1_000);
+    const app = first.intent.nodes[0] as { x: number; y: number };
+    const symbol = centeredBox(app, SYMBOL_GEOMETRY.nodeWidth, SYMBOL_GEOMETRY.nodeHeight);
+    const canvas = { nodes: [{ id: "App", title: "App", appearance: "mobileApp", position: app, bounds: { x: symbol.minX, y: symbol.minY, width: symbol.maxX - symbol.minX, height: symbol.maxY - symbol.minY } }], links: [], excerpts: [] };
+    const second = planGrowth(parseCanvasIntent({
+      canvas: "current",
+      nodes: [{ kind: "note", mode: "place", note: "Canvas" }],
+      links: [{ mode: "create", source: "App", target: "Canvas", label: "hosts" }],
+      excerpts: [{ mode: "create", note: "Canvas", text: "Viewport = World × zoom + pan." }]
+    }), canvas, first.growth, CANVAS, 2_000);
+    const card = second.intent.nodes[0] as { x: number; y: number };
+    const excerpt = second.intent.excerpts[0] as { x: number; y: number };
+    const box = centeredBox(card, CARD_GEOMETRY.nodeWidth, CARD_GEOMETRY.nodeHeight);
+    const gap = Math.max(excerpt.y - box.maxY, excerpt.x - box.maxX, box.minX - excerpt.x, box.minY - excerpt.y);
+    expect(gap).toBeGreaterThanOrEqual(ANNOTATION_REACH);
   });
 
   it("keeps link labels and lines off the excerpts pinned beside each node", () => {

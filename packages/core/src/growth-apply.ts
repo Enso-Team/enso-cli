@@ -43,7 +43,7 @@ export type GrowthPlan = { intent: CanvasIntent; growth: Growth | undefined; rep
 type Point = { x: number; y: number };
 type Item = Record<string, unknown>;
 type LabelledEdge = GrowthEdge & { label?: string; fontSize?: number; bend?: Point; labelOffset?: Point };
-type Geometry = typeof CARD_GEOMETRY | typeof SYMBOL_GEOMETRY;
+type Geometry = Record<keyof typeof CARD_GEOMETRY, number>;
 /** `touched` Regions are the ones this write declares, adds members to, removes members from, or moves members of. Only they are written. */
 type Region = { title: string; id?: string; color?: string | null; base?: WorldBox; drawn: boolean; declared: boolean; touched: boolean; members: Set<string> };
 
@@ -132,14 +132,15 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
 
   const statics = staticNodes(canvas, (node) => members.some((own) => noteMatches(identity(node), own.note)) || removes(intent, String(node.id ?? ""), canvas));
   const annotations = [...canvas.excerpts.flatMap(textBox), ...canvas.marks.filter((mark) => mark.kind !== "strokes").flatMap(textBox)];
-  const nodeBox = (point: Point): WorldBox => centered(point, geometry.nodeWidth, geometry.nodeHeight);
-  const lanes = annotationLanes(intent, canvas, tracked, direction, geometry);
+  const shapeOf = (key: string): Geometry => nodeShape(geometry, placing.find((node) => node.note === key)?.appearance ?? older(key)?.appearance ?? canvas.find(key)?.appearance);
+  const nodeBox = (point: Point, key: string): WorldBox => centered(point, shapeOf(key).nodeWidth, shapeOf(key).nodeHeight);
+  const lanes = annotationLanes(intent, canvas, tracked, direction, shapeOf);
   const regionBox = (region: Region, placed: ReadonlyMap<string, GrowthNode>, candidate?: { key: string; spot: GrowthSpot }): WorldBox | undefined => {
     const boxes = [...region.members].flatMap((key) => {
       const spot = candidate?.key === key ? candidate.spot : placed.get(key);
       const node = older(key);
       const point = spot ? toWorld(spot) : node && position(node);
-      const box = spot ? nodeBox(toWorld(spot)) : node && contextNodeBox(node);
+      const box = spot ? nodeBox(toWorld(spot), key) : node && contextNodeBox(node);
       if (!box || !point) return [];
       return [box, ...lanes.planned(key, point), ...lanes.shown(key)].map((item) => inflate(item, padding));
     });
@@ -148,12 +149,12 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
   const staticLanes = statics.flatMap((item) => lanes.planned(item.key, { x: (item.box.minX + item.box.maxX) / 2, y: (item.box.minY + item.box.maxY) / 2 }));
   const taken = (spot: GrowthSpot, key: string, placed: ReadonlyMap<string, GrowthNode>): boolean => {
     const point = toWorld(spot);
-    const box = nodeBox(point);
+    const box = nodeBox(point, key);
     const lane = lanes.planned(key, point);
     const placedOthers = [...placed].filter(([other]) => other !== key);
     const occupied = [
       ...statics.filter((item) => item.key !== key).map((item) => item.box),
-      ...placedOthers.map(([, other]) => nodeBox(toWorld(other)))
+      ...placedOthers.map(([otherKey, other]) => nodeBox(toWorld(other), otherKey))
     ];
     if (statics.some((item) => item.key !== key && overlaps(box, item.box)) || annotations.some((other) => overlaps(box, other))) return true;
     if (lane.some((item) => occupied.some((other) => overlaps(item, other)))) return true;
@@ -166,7 +167,7 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
     if (others.some((other) => overlaps(inflate(grownBox, padding / 2), other))) return true;
     const outsiders = [
       ...statics.filter((item) => !own.members.has(item.key)).map((item) => item.box),
-      ...placedOthers.filter(([other]) => !own.members.has(other)).map(([, other]) => nodeBox(toWorld(other)))
+      ...placedOthers.filter(([other]) => !own.members.has(other)).map(([otherKey, other]) => nodeBox(toWorld(other), otherKey))
     ];
     return outsiders.some((other) => overlaps(grownBox, other));
   };
@@ -174,7 +175,7 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
   const bends = appBends(canvas);
   const boxOf = (key: string, placed: ReadonlyMap<string, GrowthNode>): WorldBox | undefined => {
     const spot = placed.get(key);
-    if (spot) return nodeBox(toWorld(spot));
+    if (spot) return nodeBox(toWorld(spot), key);
     const node = older(key);
     return node && contextNodeBox(node);
   };
@@ -185,13 +186,13 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
     return source && target ? [drawnLink([edge.from, edge.to], source, target, edge.label, edge.fontSize, edge.bend, edge.labelOffset)] : [];
   });
   const problems = (spot: GrowthSpot, key: string, placed: ReadonlyMap<string, GrowthNode>): number => {
-    const box = nodeBox(toWorld(spot));
+    const box = nodeBox(toWorld(spot), key);
     const lane = lanes.planned(key, toWorld(spot));
     const links = otherLinks(key, placed);
     const covered = (clearOfLinks(key, box, links) ? 0 : 1) + lane.filter((item) => !clearOfLinks(`lane:${key}`, item, links)).length;
     const blocks = [
       ...statics.filter((item) => item.key !== key),
-      ...[...placed].filter(([other]) => other !== key).map(([other, at]) => ({ key: other, box: nodeBox(toWorld(at)) })),
+      ...[...placed].filter(([other]) => other !== key).map(([other, at]) => ({ key: other, box: nodeBox(toWorld(at), other) })),
       ...annotations.map((item) => ({ key: "annotation", box: item })),
       ...staticLanes.map((item) => ({ key: "lane", box: item })),
       ...[...placed].filter(([other]) => other !== key).flatMap(([other, at]) => lanes.planned(other, toWorld(at)).map((item) => ({ key: `lane:${other}`, box: item }))),
@@ -673,13 +674,20 @@ function placeAnnotations(intent: CanvasIntent, canvas: Canvas, direction: Direc
 
 type Located = { point: Point; geometry: Geometry };
 
+/** The growth's spacing steps with the card or symbol size a Node of `appearance` draws at. */
+function nodeShape(steps: Geometry, appearance: unknown): Geometry {
+  const shape = isSymbolAppearance(typeof appearance === "string" ? appearance : undefined) ? SYMBOL_GEOMETRY : CARD_GEOMETRY;
+  return { ...steps, nodeWidth: shape.nodeWidth, nodeHeight: shape.nodeHeight };
+}
+
 function nodeLocator(intent: CanvasIntent, canvas: Canvas, growth: Growth | undefined): (selector: string) => Located | undefined {
-  const geometryOf = (appearance: unknown): Geometry => growth?.symbols || isSymbolAppearance(typeof appearance === "string" ? appearance : undefined) ? SYMBOL_GEOMETRY : CARD_GEOMETRY;
+  const geometryOf = (appearance: unknown): Geometry => nodeShape(growth?.symbols ? SYMBOL_GEOMETRY : CARD_GEOMETRY, appearance);
   return (selector) => {
     const placed = intent.nodes.find((node) => (node.mode === "place" && sameNote(node.note, selector, canvas)) || ("selector" in node && sameNote(node.selector, selector, canvas)));
-    if (placed && "x" in placed && placed.x !== undefined && placed.y !== undefined) return { point: { x: placed.x, y: placed.y }, geometry: geometryOf("appearance" in placed ? placed.appearance : undefined) };
+    const appearance = (placed && "appearance" in placed ? placed.appearance : undefined) ?? canvas.find(selector)?.appearance;
+    if (placed && "x" in placed && placed.x !== undefined && placed.y !== undefined) return { point: { x: placed.x, y: placed.y }, geometry: geometryOf(appearance) };
     const own = growth?.nodes.find((node) => sameNote(node.note, selector, canvas));
-    if (own) return { point: { x: own.x, y: own.y }, geometry: geometryOf(undefined) };
+    if (own) return { point: { x: own.x, y: own.y }, geometry: geometryOf(appearance ?? canvas.find(own.note)?.appearance) };
     const found = canvas.find(selector);
     const point = found && position(found);
     return point ? { point, geometry: geometryOf(found?.appearance) } : undefined;
@@ -879,7 +887,7 @@ function stackLane(point: Point, geometry: Geometry, direction: Direction, items
  * this intent places without x and y beside a Node at a point, and `shown` is what the Canvas
  * already shows for that Node.
  */
-function annotationLanes(intent: CanvasIntent, canvas: Canvas, tracked: (selector: string) => string | undefined, direction: Direction, geometry: Geometry): {
+function annotationLanes(intent: CanvasIntent, canvas: Canvas, tracked: (selector: string) => string | undefined, direction: Direction, shapeOf: (key: string) => Geometry): {
   planned: (key: string, point: Point) => WorldBox[]; shown: (key: string) => WorldBox[];
 } {
   const keyOf = (selector: string): string | undefined => {
@@ -906,7 +914,7 @@ function annotationLanes(intent: CanvasIntent, canvas: Canvas, tracked: (selecto
   };
   const texts = [...canvas.excerpts, ...canvas.marks.filter((mark) => mark.kind !== "strokes")];
   return {
-    planned: (key, point) => stackLane(point, geometry, direction, items.get(key) ?? []),
+    planned: (key, point) => stackLane(point, shapeOf(key), direction, items.get(key) ?? []),
     shown: (key) => {
       const id = nodeId(key);
       return id === undefined ? [] : texts.filter((item) => annotates(item, id)).flatMap(textBox);
