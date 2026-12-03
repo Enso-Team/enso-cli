@@ -3,7 +3,7 @@ import { parseCanvasIntent } from "../src/canvas-intent.js";
 import { growthSteps, planGrowth, rebendLinks, type Growth } from "../src/growth-apply.js";
 import { CARD_GEOMETRY } from "../src/layout.js";
 import { markWorldBox } from "../src/mark-model.js";
-import { clearOfLinks, drawnLink, labelBox, linkCurve, linkReads, passesBehind, type DrawnLink } from "../src/readability.js";
+import { ANNOTATION_END_GAP, ANNOTATION_REACH, SHORTEST_SHAFT, clearOfLinks, drawnLink, labelBox, linkCurve, linkReads, passesBehind, shaftLength, type DrawnLink } from "../src/readability.js";
 import { centeredBox, type WorldBox } from "../src/world-box.js";
 
 const CANVAS = "22222222-2222-4222-8222-222222222222";
@@ -79,11 +79,32 @@ describe("the app's Link geometry", () => {
     const upper = centeredBox({ x: 0, y: 0 }, 220, 140);
     const lower = centeredBox({ x: 0, y: 400 }, 220, 140);
     const curve = linkCurve(upper, lower);
-    expect(curve.source).toEqual({ x: 0, y: 72 });
-    expect(curve.target).toEqual({ x: 0, y: 318 });
+    expect(curve.source).toEqual({ x: 0, y: 82.4 });
+    expect(curve.target).toEqual({ x: 0, y: 317.6 });
     const label = labelBox(curve, "sends requests", 14);
-    expect(label.maxY).toBeCloseTo(197);
+    expect(label.maxY).toBeCloseTo(202);
     expect((label.minX + label.maxX) / 2).toBeCloseTo(0);
+  });
+
+  it("slides a bent Link's ends around each card toward the bend, as the apps draw it", () => {
+    const curve = linkCurve(centeredBox({ x: 0, y: 0 }, 220, 140), centeredBox({ x: 600, y: 0 }, 220, 140), { x: 0, y: -200 });
+    expect(curve.source.y).toBeCloseTo(-82.4);
+    expect(curve.target.y).toBeCloseTo(-82.4);
+  });
+
+  it("leaves an annotation far enough from its Node for its Link to show a shaft past the arrow", () => {
+    const card = centeredBox({ x: 0, y: 0 }, 220, 140);
+    const excerpt = { minX: card.maxX + ANNOTATION_REACH, minY: card.minY, maxX: card.maxX + ANNOTATION_REACH + 260, maxY: card.minY + 60 };
+    expect(shaftLength(linkCurve(card, excerpt)) - ANNOTATION_END_GAP).toBeGreaterThanOrEqual(SHORTEST_SHAFT);
+  });
+
+  it("does not read a Link whose line runs through another Link's label", () => {
+    const upper = centeredBox({ x: 0, y: 0 }, 220, 140);
+    const lower = centeredBox({ x: 0, y: 600 }, 220, 140);
+    const link = drawnLink(["upper", "lower"], upper, lower);
+    const across = { minX: -40, minY: 280, maxX: 40, maxY: 300 };
+    expect(linkReads(link, [upper, lower], [], [across])).toBe(false);
+    expect(linkReads(link, [upper, lower], [], [{ ...across, minX: 200, maxX: 280 }])).toBe(true);
   });
 
   it("sees a Link run behind a card between its ends", () => {
@@ -124,6 +145,18 @@ describe("growth keeps every part readable", () => {
     const skip = canvas.links.find((link) => link.label === "configures")!;
     expect(skip.bend).not.toEqual({ x: 0, y: 0 });
     expect(unreadableParts(canvas)).toEqual([]);
+  });
+
+  it("places a new card off the curve an existing bent Link draws, and keeps that bend", () => {
+    const card = (id: string, x: number, y: number) => ({ id, title: id, position: { x, y }, bounds: { x: x - 110, y: y - 70, width: 220, height: 140 } });
+    const bend = { x: 200, y: 0 };
+    const canvas = { nodes: [card("Client", 0, 0), card("Server", 0, 600)], links: [{ id: linkId(1), sourceNodeID: "Client", targetNodeID: "Server", label: "talks to", bend }], excerpts: [] };
+    const intent = parseCanvasIntent({ canvas: "current", nodes: [{ kind: "note", mode: "place", note: "Cache" }], links: [{ mode: "create", source: "Client", target: "Cache", label: "reads" }] });
+    const plan = planGrowth(intent, canvas, undefined, CANVAS, 1_000);
+    const cache = plan.intent.nodes[0] as { x: number; y: number };
+    const talks = drawnLink(["Client", "Server"], centeredBox({ x: 0, y: 0 }, 220, 140), centeredBox({ x: 0, y: 600 }, 220, 140), "talks to", undefined, bend);
+    expect(plan.intent.links.filter((link) => link.mode === "update")).toEqual([]);
+    expect(clearOfLinks("Cache", centeredBox(cache, CARD_GEOMETRY.nodeWidth, CARD_GEOMETRY.nodeHeight), [talks])).toBe(true);
   });
 
   it("keeps link labels and lines off the excerpts pinned beside each node", () => {

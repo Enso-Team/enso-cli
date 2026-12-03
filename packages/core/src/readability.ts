@@ -1,13 +1,16 @@
-// What the app draws for a Link, in Canvas world points, and the checks that keep every part of
-// a diagram readable. The curve and label follow Enso's desktop renderer (`linkWorldGeometry` and
-// `linkLabelLayout`), so a box clear here is clear on screen.
+// What the apps draw for a Link, in Canvas world points, and the checks that keep every part of
+// a diagram readable. The curve and label follow the Mac's `LinkGeometry.worldCurve` and the
+// desktop's `linkEndpoints`, which draw the same curve, so a box clear here is clear on screen.
 
 import { inflate, overlaps, type WorldBox, type WorldPoint } from "./world-box.js";
 
 export type LinkCurve = { source: WorldPoint; control: WorldPoint; target: WorldPoint };
 
-/** Padding the app leaves between a Link end and its card, with and without an arrowhead. */
-const END_PADDING = { marker: 12, bare: 2 } as const;
+/** The room the apps leave between a Link end and its card: a base gap plus an arrowhead's tail, the same with or without a marker. */
+const END_PADDING = 8 + (14 - 8 * 1.2);
+const CLOSE_SEPARATION = 0.2;
+const ANCHOR_PASSES = 4;
+const BISECTION_STEPS = 24;
 /** The app's label line height, and its label text measure without a font: a share of an em per character. */
 const LABEL_LINE_HEIGHT = 1.2;
 const LABEL_EM_PER_CHARACTER = 0.55;
@@ -17,15 +20,69 @@ const LABEL_GAP = { x: 4, y: 2 } as const;
 export const DEFAULT_LABEL_FONT_SIZE = 14;
 export const LABEL_CLEARANCE = 4;
 export const SHORTEST_SHAFT = 28;
+/** The gap the apps leave before an annotation Link's arrow meets its Excerpt or Mark. */
+export const ANNOTATION_END_GAP = 10;
+/** How far an annotation sits from its Node so its Link shows a shaft and an arrow. */
+export const ANNOTATION_REACH = Math.ceil((2 * END_PADDING + ANNOTATION_END_GAP + SHORTEST_SHAFT) / 4) * 4;
 const CURVE_SAMPLES = 48;
 
-export function linkCurve(source: WorldBox, target: WorldBox, bend: WorldPoint = { x: 0, y: 0 }, arrows: { source?: boolean; target?: boolean } = { target: true }): LinkCurve {
+/**
+ * The curve both apps draw (`solvedCurve` on the Mac, `linkEndpoints` on the desktop): the bent
+ * curve passes `bend` beside the straight ends' midpoint, its ends slide around each card toward
+ * the bend, and a bend so deep the ends stop facing each other is flattened until they do.
+ */
+export function linkCurve(source: WorldBox, target: WorldBox, bend: WorldPoint = { x: 0, y: 0 }): LinkCurve {
   const from = center(source);
   const to = center(target);
-  const control = controlThrough(from, to, bend);
-  const sourceEnd = edgePoint(source, quadratic(from, control, to, 0.15), arrows.source ? END_PADDING.marker : END_PADDING.bare);
-  const targetEnd = edgePoint(target, quadratic(from, control, to, 0.85), arrows.target === false ? END_PADDING.bare : END_PADDING.marker);
-  return { source: sourceEnd, control: controlThrough(sourceEnd, targetEnd, bend), target: targetEnd };
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const axis = distance > 0.0001 ? { x: (to.x - from.x) / distance, y: (to.y - from.y) / distance } : { x: 0, y: 0 };
+  const straightAt = (scale: number) => ({ source: edgePoint(source, to, END_PADDING * scale), target: edgePoint(target, from, END_PADDING * scale) });
+  const separation = (ends: { source: WorldPoint; target: WorldPoint }) => (ends.target.x - ends.source.x) * axis.x + (ends.target.y - ends.source.y) * axis.y;
+  const available = separation(straightAt(0));
+  let scale = 1;
+  if (available > 0.0001 && separation(straightAt(1)) < available * CLOSE_SEPARATION) {
+    scale = bisect((candidate) => separation(straightAt(candidate)) >= available * CLOSE_SEPARATION);
+  }
+  const straight = straightAt(scale);
+  const bent = bend.x !== 0 || bend.y !== 0;
+  const candidate = (share: number): LinkCurve => {
+    let start = straight.source;
+    let end = straight.target;
+    const middle = { x: (start.x + end.x) / 2 + bend.x * share, y: (start.y + end.y) / 2 + bend.y * share };
+    if (bent) {
+      for (let pass = 0; pass < ANCHOR_PASSES; pass++) {
+        const control = controlThrough(start, end, middle);
+        if (Math.hypot(control.x - from.x, control.y - from.y) > 0.001) start = edgePoint(source, control, END_PADDING * scale);
+        if (Math.hypot(control.x - to.x, control.y - to.y) > 0.001) end = edgePoint(target, control, END_PADDING * scale);
+      }
+    }
+    return { source: start, control: controlThrough(start, end, middle), target: end };
+  };
+  const reach = Math.min(4, Math.max(0, available) * 0.02);
+  const facing = (curve: LinkCurve): boolean => {
+    const nearSides = (curve.source.x - from.x) * axis.x + (curve.source.y - from.y) * axis.y >= 0
+      && (curve.target.x - to.x) * axis.x + (curve.target.y - to.y) * axis.y <= 0;
+    if (!nearSides) return false;
+    const sourceFacing = (curve.control.x - curve.source.x) * (curve.source.x - from.x) + (curve.control.y - curve.source.y) * (curve.source.y - from.y);
+    const inward = { x: to.x - curve.target.x, y: to.y - curve.target.y };
+    const targetFacing = (curve.target.x - curve.control.x) * inward.x + (curve.target.y - curve.control.y) * inward.y;
+    return sourceFacing > Math.hypot(curve.source.x - from.x, curve.source.y - from.y) * reach && targetFacing > Math.hypot(inward.x, inward.y) * reach;
+  };
+  const requested = candidate(1);
+  if (facing(requested)) return requested;
+  return candidate(bisect((share) => facing(candidate(share))));
+}
+
+/** The largest share in [0, 1] that `holds`, for a test that holds below some share and fails above it. */
+function bisect(holds: (share: number) => boolean): number {
+  let lower = 0;
+  let upper = 1;
+  for (let step = 0; step < BISECTION_STEPS; step++) {
+    const share = (lower + upper) / 2;
+    if (holds(share)) lower = share;
+    else upper = share;
+  }
+  return lower;
 }
 
 export function labelBox(curve: LinkCurve, label: string, fontSize = DEFAULT_LABEL_FONT_SIZE, offset: WorldPoint = { x: 0, y: 0 }): WorldBox {
@@ -90,6 +147,7 @@ export function linkReads(link: DrawnLink, ends: [WorldBox, WorldBox], blocks: A
     if (label && overlaps(inflate(block.box, LABEL_CLEARANCE), label)) return false;
     if (passesBehind(link.curve, block.box)) return false;
   }
+  if (labels.some((other) => passesBehind(link.curve, other))) return false;
   return !label || labels.every((other) => !overlaps(inflate(other, LABEL_CLEARANCE), label));
 }
 
@@ -117,8 +175,7 @@ function center(box: WorldBox): WorldPoint {
   return { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 };
 }
 
-function controlThrough(from: WorldPoint, to: WorldPoint, bend: WorldPoint): WorldPoint {
-  const middle = { x: (from.x + to.x) / 2 + bend.x, y: (from.y + to.y) / 2 + bend.y };
+function controlThrough(from: WorldPoint, to: WorldPoint, middle: WorldPoint): WorldPoint {
   return { x: (4 * middle.x - from.x - to.x) / 2, y: (4 * middle.y - from.y - to.y) / 2 };
 }
 

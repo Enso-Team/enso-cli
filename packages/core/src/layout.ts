@@ -2,6 +2,7 @@ import { compareStrings, type CanvasSpec } from "./canvas-spec.js";
 import type { CanvasIntent } from "./canvas-intent.js";
 import { parseCanvasIntent } from "./canvas-intent.js";
 import { markWorldBox } from "./mark-model.js";
+import { ANNOTATION_REACH } from "./readability.js";
 import { centeredBox, overlaps } from "./world-box.js";
 
 // Two densities, one per text role. Cards carry 17pt reading text and lay out four or
@@ -33,11 +34,12 @@ export type LayoutGeometry = typeof CARD_GEOMETRY | typeof SYMBOL_GEOMETRY;
 type Geometry = Record<keyof typeof CARD_GEOMETRY, number>;
 
 /**
- * Text placed beside a Node. `width` is the lane's wrap width beside a TB Node, `gap` its
- * distance from the Node, `stackGap` the space between an Excerpt and a Mark in one lane,
- * and `canvasGap` the space between the drawing and the canvas Marks stacked above it.
+ * Text placed beside a Node. `width` is the lane's wrap width beside a TB Node, `reach` its
+ * distance from the Node, `gap` the margin a lane keeps from the next column, `stackGap` the
+ * space between an Excerpt and a Mark in one lane, and `canvasGap` the space between the
+ * drawing and the canvas Marks stacked above it.
  */
-export const ANNOTATION_GEOMETRY = { width: 260, gap: 24, stackGap: 12, canvasGap: 40, canvasWidth: 520 } as const;
+export const ANNOTATION_GEOMETRY = { width: 260, reach: ANNOTATION_REACH, gap: 24, stackGap: 12, canvasGap: 40, canvasWidth: 520 } as const;
 
 export function isSymbolAppearance(appearance: string | undefined): boolean {
   return appearance !== undefined && !["card", "decision", "terminal"].includes(appearance);
@@ -103,8 +105,8 @@ export function computeCanvasLayout(spec: CanvasSpec, spacing = 1): CanvasLayout
   }));
   const annotations = spec.members.flatMap((member) => {
     const node = nodes.find((placed) => placed.title === member.title)!;
-    let x = spec.direction === "TB" ? node.x + geometry.nodeWidth / 2 + ANNOTATION_GEOMETRY.gap : node.x - geometry.nodeWidth / 2;
-    let y = spec.direction === "TB" ? node.y - geometry.nodeHeight / 2 : node.y + geometry.nodeHeight / 2 + ANNOTATION_GEOMETRY.gap;
+    let x = spec.direction === "TB" ? node.x + geometry.nodeWidth / 2 + ANNOTATION_GEOMETRY.reach : node.x - geometry.nodeWidth / 2;
+    let y = spec.direction === "TB" ? node.y - geometry.nodeHeight / 2 : node.y + geometry.nodeHeight / 2 + ANNOTATION_GEOMETRY.reach;
     return memberTexts(member).map(({ kind, text }) => {
       const placed = { kind, member: member.title, text, x, y, width: lane.width };
       y = markWorldBox(placed).maxY + ANNOTATION_GEOMETRY.stackGap;
@@ -141,8 +143,8 @@ function annotationLane(spec: CanvasSpec, spacing: number, geometry: LayoutGeome
   });
   const tallest = Math.max(0, ...stacks);
   if (tallest === 0) return { geometry, width };
-  const nodeWidth = spec.direction === "TB" ? geometry.nodeWidth + ANNOTATION_GEOMETRY.gap + width : Math.max(geometry.nodeWidth, width);
-  const nodeHeight = spec.direction === "TB" ? Math.max(geometry.nodeHeight, tallest) : geometry.nodeHeight + ANNOTATION_GEOMETRY.gap + tallest;
+  const nodeWidth = spec.direction === "TB" ? geometry.nodeWidth + ANNOTATION_GEOMETRY.reach + width : Math.max(geometry.nodeWidth, width);
+  const nodeHeight = spec.direction === "TB" ? Math.max(geometry.nodeHeight, tallest) : geometry.nodeHeight + ANNOTATION_GEOMETRY.reach + tallest;
   // Placement multiplies each step by `spacing`, so a lane's fixed size goes in divided by it:
   // the distance between centers grows by the lane once and the gaps alone scale. An LR lane
   // wraps inside its column, so the column step stays as it is.
