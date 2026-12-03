@@ -22,6 +22,10 @@ export const DRIFT_LIMIT = 0.5;
 const HALF = 0.5;
 const SEARCH_LIMIT = 200;
 const RANK_FALLBACK = 6;
+const READABLE_REACH = { halfSteps: 8, ranks: 2 } as const;
+
+export type SpotProblems = (spot: GrowthSpot, key: string, placed: ReadonlyMap<string, GrowthNode>) => number;
+export type Readability = { problems: SpotProblems; crowded: Set<string> };
 
 /**
  * Place `added` Nodes into `previous` and drift the Nodes the new work touches.
@@ -33,7 +37,8 @@ export function growLayout(
   added: Array<{ key: string; fixed?: GrowthSpot; peers?: string[] }>,
   edges: GrowthEdge[],
   newEdges: GrowthEdge[] = [],
-  taken: SpotTaken = () => false
+  taken: SpotTaken = () => false,
+  readability?: Readability
 ): Map<string, GrowthNode> {
   const next = new Map([...previous].map(([key, node]) => [key, { ...node }]));
   const neighbours = adjacency(edges);
@@ -46,14 +51,18 @@ export function growLayout(
     const peers = added.find((item) => item.key === key)?.peers ?? [];
     const peerSpots = peers.flatMap((other) => next.has(other) ? [next.get(other)!] : []);
     const desired = desiredSpot(key, next, edges, neighbours, peers);
-    next.set(key, { ...freeSpot(key, next, desired, taken, peerSpots), fixed: false });
+    const readable = readability && readableSpot(key, next, desired, taken, readability, peerSpots);
+    next.set(key, { ...(readable ?? freeSpot(key, next, desired, taken, peerSpots)), fixed: false });
   }
 
   const touched = new Set<string>();
   for (const { key } of added) for (const other of neighbours.get(key) ?? []) touched.add(other);
   for (const edge of newEdges) { touched.add(edge.from); touched.add(edge.to); }
   for (const { key } of added) touched.delete(key);
-  for (const key of [...next.keys()].filter((candidate) => touched.has(candidate))) drift(key, next, neighbours, taken);
+  const settles: SpotTaken = readability
+    ? (spot, key, placed) => taken(spot, key, placed) || readability.problems(spot, key, placed) > readability.problems(placed.get(key)!, key, placed)
+    : taken;
+  for (const key of [...next.keys()].filter((candidate) => touched.has(candidate))) drift(key, next, neighbours, settles);
   return next;
 }
 
@@ -69,6 +78,26 @@ function desiredSpot(key: string, placed: Map<string, GrowthNode>, edges: Growth
   if (slots.length > 0) return { rank, slot: roundHalf(median(slots)) };
   const inRank = [...placed.values()].filter((node) => node.rank === rank).map((node) => node.slot);
   return { rank, slot: inRank.length === 0 ? 0 : Math.max(...inRank) + 1 };
+}
+
+function readableSpot(key: string, placed: Map<string, GrowthNode>, desired: GrowthSpot, taken: SpotTaken, readability: Readability, peers: GrowthSpot[]): GrowthSpot | undefined {
+  const dropped = Array.from({ length: READABLE_REACH.ranks + 1 }, (_unused, drop) => ({ rank: desired.rank + drop, slot: desired.slot }));
+  const peerRanks = [...new Set(peers.flatMap((peer) => [peer.rank, peer.rank + 1]))].map((rank) => ({ rank, slot: roundHalf(median(peers.map((peer) => peer.slot))) }));
+  let fewest: { spot: GrowthSpot; problems: number } | undefined;
+  for (const candidate of [...dropped, ...peerRanks]) {
+    const inRank = [...placed.values()].filter((node) => node.rank === candidate.rank).map((node) => node.slot);
+    for (let step = 0; step <= READABLE_REACH.halfSteps; step++) {
+      for (const slot of step === 0 ? [candidate.slot] : [candidate.slot + step * HALF, candidate.slot - step * HALF]) {
+        const spot = { rank: candidate.rank, slot };
+        if (!inRank.every((peer) => Math.abs(peer - slot) >= 1) || taken(spot, key, placed)) continue;
+        const problems = readability.problems(spot, key, placed);
+        if (problems === 0) return spot;
+        if (!fewest || problems < fewest.problems) fewest = { spot, problems };
+      }
+    }
+  }
+  if (fewest) readability.crowded.add(key);
+  return fewest?.spot;
 }
 
 /**

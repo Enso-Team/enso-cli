@@ -11,4 +11,6 @@ export * from "./frontmatter.js";
 export * from "./growth-apply.js";
 export * from "./growth-layout.js";
 export * from "./filenames.js";
+export * from "./excerpt-passage.js";
+export * from "./readability.js";
 export { type WorldBox, centeredBox, boundsBox, pointsBox, inflate, translateBox, unionBoxes, boxCenter, overlaps, sameBox, finiteNumber } from "./world-box.js";

@@ -56,7 +56,9 @@ For a requested overview, `enso canvas fit <target>` frames the open Canvas cont
 
 ## Rearrange
 
-`{"canvas":"current","tidy":true}` reruns the full layout over the Nodes of the current growth and keeps the result only when it removes crossings. It ends the growth.
+Growth bends each Link that would run behind a card or put its label on a card, an Excerpt, a Mark, another label, or a Region's title or edge. To choose a bend yourself, give a Link create or update a `bend` of `{x, y}` world points from the straight Link's midpoint to the point its curve passes through, at most 42 along the Link and 240 across it. `labelOffset` slides the label from the curve's midpoint, at most 56 across.
+
+`{"canvas":"current","tidy":true}` reruns the full layout over the Nodes of the current growth. It keeps the result only when fewer parts become unreadable, or as many with fewer crossings, and moves each Node's Excerpts and Marks with it. It ends the growth.
 
 When the user asks to rearrange a Canvas, or for Regions nested inside Regions, write a graph JSON with the target `canvas`, `members`, `edges`, optional `clusters`, and a `direction`, then run `enso layout <graph.json> --apply`. Apply when `data.warnings` is empty. Each warning carries a `hint` for its repair. `data.crossings` estimates crossing Links and does not block.
 
