@@ -684,9 +684,10 @@ function nodeLocator(intent: CanvasIntent, canvas: Canvas, growth: Growth | unde
   const geometryOf = (appearance: unknown): Geometry => nodeShape(growth?.symbols ? SYMBOL_GEOMETRY : CARD_GEOMETRY, appearance);
   return (selector) => {
     const placed = intent.nodes.find((node) => (node.mode === "place" && sameNote(node.note, selector, canvas)) || ("selector" in node && sameNote(node.selector, selector, canvas)));
-    if (placed && "x" in placed && placed.x !== undefined && placed.y !== undefined) return { point: { x: placed.x, y: placed.y }, geometry: geometryOf("appearance" in placed ? placed.appearance : undefined) };
+    const appearance = (placed && "appearance" in placed ? placed.appearance : undefined) ?? canvas.find(selector)?.appearance;
+    if (placed && "x" in placed && placed.x !== undefined && placed.y !== undefined) return { point: { x: placed.x, y: placed.y }, geometry: geometryOf(appearance) };
     const own = growth?.nodes.find((node) => sameNote(node.note, selector, canvas));
-    if (own) return { point: { x: own.x, y: own.y }, geometry: geometryOf((placed && "appearance" in placed ? placed.appearance : undefined) ?? canvas.find(own.note)?.appearance) };
+    if (own) return { point: { x: own.x, y: own.y }, geometry: geometryOf(appearance ?? canvas.find(own.note)?.appearance) };
     const found = canvas.find(selector);
     const point = found && position(found);
     return point ? { point, geometry: geometryOf(found?.appearance) } : undefined;
