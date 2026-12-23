@@ -1,6 +1,6 @@
 # Diagram design
 
-Read this when sketching layouts or changing an arrangement. What each element carries is in the skill's "Write on the canvas" section. This file covers where elements go.
+Read this when sketching layouts or changing an arrangement. What each element carries is in [Write on the canvas](cli.md#write-on-the-canvas). This file covers where elements go.
 
 ## Choose the visual structure
 

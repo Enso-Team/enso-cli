@@ -56,7 +56,7 @@ Use headings that fit the system and omit sections that add no value. For exampl
 ```markdown
 **Role:** Owns CLI command registration and structured result handling.
 
-**Evidence:** a snippet for each claim, as "Write on the canvas" in SKILL.md describes.
+**Evidence:** a snippet for each claim, as [Write on the canvas](cli.md#write-on-the-canvas) describes.
 
 **Flow:** argv -> command action -> bridge request -> structured envelope.
 

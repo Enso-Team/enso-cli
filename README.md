@@ -123,21 +123,11 @@ notes, files and sync writes.
 
 ## For agents
 
-The skill is `skills/enso/SKILL.md`. Paste this when onboarding an agent:
+The CLI packages [the Enso skill](skills/enso/SKILL.md). When Enso MCP tools are available, the skill hands off to the instructions served by Enso. Prompt box requests and attached canvas references stay on MCP unless the user explicitly requests the CLI.
 
-```txt
-Use the Enso CLI to work with canvases in the Enso Mac app.
+For CLI-only agents, install `@enso-app/cli` and run `enso setup`. The [CLI workflow](skills/enso/references/cli.md) covers setup, canvas editing and verification.
 
-Setup:
-1. npm install -g @enso-app/cli
-2. enso setup
-3. Report any structured blocker and its hint to the person
-
-Read skills/enso/SKILL.md for the workflow. Frame the explanation around the
-user's question, then create or revise the Canvas through the CLI. Write Note
-markdown in the Vault folder Enso reports. Each revision edits the affected
-elements and preserves the user's adjustments elsewhere.
-```
+Run `node scripts/check-remote.mjs` from the installed skill directory to compare files with the public `Enso-Team/enso-cli` main branch. The check fetches GitHub tree metadata and compares file IDs locally. A difference can reflect an upstream change or a local edit. Review differences before reinstalling. `ENSO_CLI_NO_UPDATE_CHECK=1` disables the request. The `enso status` skill check compares local copies with the installed CLI bundle.
 
 ## Command model
 
