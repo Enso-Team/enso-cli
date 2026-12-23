@@ -6,11 +6,12 @@ description: Work with the user on an Enso Canvas. Use when they want something 
 
 ## Choose the tool and keep the target
 
-Follow the user's tool choice. In Enso's prompt box and in external coding agents, prefer Enso MCP whenever it supports the task. Look for `enso_canvas_context`, `enso_canvas_add` and `enso_canvas_apply` under the provider's tool prefix. Keep the user's view in place. Reserve native UI control for an explicit request.
+Look for `enso_canvas_context`, `enso_canvas_add` and `enso_canvas_apply` in the agent's available tools, including tools under a provider prefix. Choose by the message context and available tools. Keep the user's view in place.
 
-- Treat a supplied pair of `ENSO_VAULT_ID` and `ENSO_CANVAS_ID` as an immutable target across tools. Stop on partial or conflicting bindings.
-- **MCP** — Use the latest Enso canvas chip's `canvasTarget` (vaultID and canvasID) or the bound pair. Pass it to every call, even when the user switches canvases. For a request about the open canvas with neither, call `enso_canvas_context` once and retain the returned target. Confirm the intended canvas before writing if its identity is unclear.
-- **CLI** — For CLI-only sessions, explicit CLI requests or operations missing from MCP, read [references/canvas-operations.md](references/canvas-operations.md). Carry any known target through both binding flags. Keep CLI setup, navigation and verification in this path. After an error, inspect the same target for partial changes before retrying.
+- **Enso prompt box or attached canvas reference.** Enso supplies an `enso-canvas` record containing `canvasTarget` (vaultID and canvasID). Use Enso MCP exclusively for canvas operations with that reference. Pass the latest supplied target to every call. If the tools are missing or an operation is unavailable, explain the blocker and keep the target. A switch to the CLI requires an explicit user request.
+- **External agent without a canvas reference.** Prefer Enso MCP when both tools are available. For a request about the open canvas, call `enso_canvas_context` once and retain the returned target. If the intended canvas is unclear, confirm it before writing. Use the CLI when requested or when the agent lacks the MCP capability for the task.
+- **Target checks.** Treat a supplied pair of `ENSO_VAULT_ID` and `ENSO_CANVAS_ID` as immutable across tools. Stop on partial or conflicting bindings. The app checks whether it can operate on the target. On `target_not_active`, `wrong_vault` or `target_changed`, report the blocker and preserve the original target. Respect any navigation the user already authorized. Inspect the target for partial changes before retrying.
+- **CLI path.** Read [references/canvas-operations.md](references/canvas-operations.md). Carry the known target through both binding flags. Keep CLI setup and verification in this path. Reserve native UI control for an explicit request.
 
 Once per session, when Node and network access are available, run `node scripts/check-remote.mjs` from this skill's directory. Report differences from upstream briefly. Local edits can also cause differences. Keep installed files intact and continue the task if the check is unavailable.
 

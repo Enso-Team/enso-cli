@@ -123,7 +123,9 @@ notes, files and sync writes.
 
 ## For agents
 
-The CLI packages [the Enso skill](skills/enso/SKILL.md) for coding agents. Enso MCP also supplies instructions with its tools. The same choice applies inside Enso's prompt box and in an external agent. Use Enso MCP when available for the task, respecting the user's tool choice. With a canvas chip, pass its `canvasTarget` to every MCP call so editing continues when the user switches tabs.
+The CLI packages [the Enso skill](skills/enso/SKILL.md) for coding agents. Enso MCP also supplies instructions with its tools. The prompt box attaches a canvas reference containing `canvasTarget`. The skill directs the agent to use MCP for that canvas and report any access problem. The target identifies the intended canvas even if the active tab changes. The app can return `target_not_active` when the operation requires the open tab.
+
+External agents with both integrations prefer MCP. Without a canvas reference they can use the CLI for capabilities that MCP lacks. Users can explicitly request the CLI.
 
 For a CLI-only agent, install `@enso-app/cli` and run `enso setup`. Follow the bundled CLI reference and report any setup blocker with its hint.
 
