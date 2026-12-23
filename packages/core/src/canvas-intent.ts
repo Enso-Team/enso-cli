@@ -1,5 +1,5 @@
 import { z } from "zod/v3";
-import { nodeAppearanceSchema, nodeGlyphSizeSchema, nodeFontSizeSchema, nodeTitleGapSchema, nodePictureSchema, nodePictureWidthSchema, nodePictureTitleWidthSchema } from "./node-appearance.js";
+import { nodeDetailSchema, nodeAppearanceSchema, nodeGlyphSizeSchema, nodeFontSizeSchema, nodeTitleGapSchema, nodePictureSchema, nodePictureWidthSchema, nodePictureTitleWidthSchema } from "./node-appearance.js";
 import { EnsoError } from "./errors.js";
 import { VISUAL_COLOR_GRAMMAR, labelFontSizeSchema, lineStyleSchema, linkDirectionSchema, validateLinkEndpointMove, visualColorSchema, worldPointSchema } from "./link-model.js";
 import { markFontSizeSchema, writingTextAlignmentSchema, markStyleSchema, markTextRunSchema, markTextSchema, runsOutsideText, type MarkTextRun } from "./mark-model.js";
@@ -36,10 +36,10 @@ const setsNodeVisual = (value: Record<string, unknown>): boolean => Object.keys(
 // the Vault, named by its title or its Vault-relative path. The intent carries no content.
 // A place without x and y lets the growth layout choose the spot beside the Node's neighbors.
 // `in` names the Region the Node lands inside, by title or id.
-const notePlace = z.object({ ...nodeVisual, ...notePicture, kind: z.literal("note"), mode: z.literal("place"), note: safeString, in: safeString.optional(), ...optionalCoordinates }).strict().superRefine(pairedCoordinates);
-const noteUpdate = z.object({ ...nodeVisual, ...notePicture, kind: z.literal("note"), mode: z.literal("update"), selector, ...optionalCoordinates }).strict().superRefine((value, ctx) => {
+const notePlace = z.object({ detail: nodeDetailSchema.optional(), ...nodeVisual, ...notePicture, kind: z.literal("note"), mode: z.literal("place"), note: safeString, in: safeString.optional(), ...optionalCoordinates }).strict().superRefine(pairedCoordinates);
+const noteUpdate = z.object({ detail: nodeDetailSchema.nullable().optional(), ...nodeVisual, ...notePicture, kind: z.literal("note"), mode: z.literal("update"), selector, ...optionalCoordinates }).strict().superRefine((value, ctx) => {
   pairedCoordinates(value, ctx);
-  if (!setsNodeVisual(value) && !Object.keys(notePicture).some(key => value[key as keyof typeof value] !== undefined) && value.x === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "note update requires appearance, glyphSize, fontSize, titleGap, isResizeLocked, or x and y" });
+  if (value.detail === undefined && !setsNodeVisual(value) && !Object.keys(notePicture).some(key => value[key as keyof typeof value] !== undefined) && value.x === undefined) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "note update requires detail, appearance, glyphSize, fontSize, titleGap, isResizeLocked, or x and y" });
 });
 const noteRemove = z.object({ kind: z.literal("note"), mode: z.literal("remove"), selector }).strict();
 const portalCreate = z.object({ ...nodeVisual, kind: z.literal("portal"), mode: z.literal("create"), title: safeTitle, subcanvasRef: safeString, ...coordinates }).strict();
@@ -328,8 +328,8 @@ export function verifyCanvasIntent(intent: CanvasIntent, context: unknown, resul
     }
     if (found.length !== 1) { mismatches.push(prefix); continue; }
     const actual = found[0];
-    compareRequestedFields(node, { ...actual, x: actual.position?.x, y: actual.position?.y },
-      ["glyphSize", "titleGap", "isResizeLocked", "fontSize", "appearance", "x", "y", "subcanvasRef"], prefix, mismatches);
+    compareRequestedFields(node, { ...actual, detail: actual.detail ?? null, x: actual.position?.x, y: actual.position?.y },
+      ["detail", "glyphSize", "titleGap", "isResizeLocked", "fontSize", "appearance", "x", "y", "subcanvasRef"], prefix, mismatches);
   }
   for (const link of intent.links) {
     const prefix = "links:" + (link.mode === "create" ? link.source + "↔" + link.target : link.id);
@@ -458,7 +458,7 @@ function nodeTarget(node: CanvasIntent["nodes"][number]): string {
 
 function nodeWriteOperations(node: CanvasIntent["nodes"][number], nodes: ContextNode[]): Record<string, unknown>[] {
   if (node.mode === "remove") return [];
-  const appearance = defined({ ...(node.kind === "note" ? { appearancePicture: node.appearancePicture, width: node.width, titleWidth: node.titleWidth } : {}), appearance: node.appearance, glyphSize: node.glyphSize, fontSize: node.fontSize, titleGap: node.titleGap, isResizeLocked: node.isResizeLocked });
+  const appearance = defined({ ...(node.kind === "note" ? { detail: node.detail, appearancePicture: node.appearancePicture, width: node.width, titleWidth: node.titleWidth } : {}), appearance: node.appearance, glyphSize: node.glyphSize, fontSize: node.fontSize, titleGap: node.titleGap, isResizeLocked: node.isResizeLocked });
   if (node.mode === "create") {
     if (matches(nodes, node.title).length > 0) return [];
     return [{ type: "portal.create", ...appearance, title: node.title, subcanvasRef: node.subcanvasRef, x: node.x, y: node.y }];

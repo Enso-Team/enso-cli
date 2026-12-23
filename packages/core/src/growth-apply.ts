@@ -3,7 +3,7 @@ import { parseCanvasIntent, type CanvasIntent } from "./canvas-intent.js";
 import { EnsoError } from "./errors.js";
 import { GrowthBlocked, growLayout, type GrowthEdge, type GrowthNode, type GrowthSpot } from "./growth-layout.js";
 import { CANVAS_WORLD_HOME, centeringOffset, contextNodeBox, contextObject, existingContent, readArray } from "./layout-centering.js";
-import { ANNOTATION_GEOMETRY, CARD_GEOMETRY, SYMBOL_GEOMETRY, computeCanvasLayout, isSymbolAppearance, linkCrossings } from "./layout.js";
+import { noteCardSize, ANNOTATION_GEOMETRY, CARD_GEOMETRY, SYMBOL_GEOMETRY, computeCanvasLayout, isSymbolAppearance, linkCrossings } from "./layout.js";
 import { markWorldBox } from "./mark-model.js";
 import { noteMatches } from "./note-identity.js";
 import { clearOfLinks, drawnLink, linkReads, readableBend, regionTitleBox, unreadableCount, type DrawnLink, type Scene } from "./readability.js";
@@ -132,7 +132,13 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
 
   const statics = staticNodes(canvas, (node) => members.some((own) => noteMatches(identity(node), own.note)) || removes(intent, String(node.id ?? ""), canvas));
   const annotations = [...canvas.excerpts.flatMap(textBox), ...canvas.marks.filter((mark) => mark.kind !== "strokes").flatMap(textBox)];
-  const shapeOf = (key: string): Geometry => nodeShape(geometry, placing.find((node) => node.note === key)?.appearance ?? older(key)?.appearance ?? canvas.find(key)?.appearance);
+  const shapeOf = (key: string): Geometry => {
+    const placed = fresh.find(node => node.note === key);
+    const shape = nodeShape(geometry, placed?.appearance ?? older(key)?.appearance ?? canvas.find(key)?.appearance);
+    if (!placed || (placed.appearance && placed.appearance !== "card") || placed.appearancePicture) return shape;
+    const size = noteCardSize(placed.note.split("/").pop()!.replace(/\.md$/i, ""), placed.detail, placed.fontSize);
+    return { ...shape, nodeWidth: size.width, nodeHeight: size.height };
+  };
   const nodeBox = (point: Point, key: string): WorldBox => centered(point, shapeOf(key).nodeWidth, shapeOf(key).nodeHeight);
   const lanes = annotationLanes(intent, canvas, tracked, direction, shapeOf);
   const regionBox = (region: Region, placed: ReadonlyMap<string, GrowthNode>, candidate?: { key: string; spot: GrowthSpot }): WorldBox | undefined => {

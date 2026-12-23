@@ -53,7 +53,7 @@ export function layoutGeometry(spec: CanvasSpec): LayoutGeometry {
 
 const ORDERING_SWEEPS = 4;
 
-export type LayoutNode = { title: string; appearance?: string; x: number; y: number };
+export type LayoutNode = { title: string; detail?: string; appearance?: string; x: number; y: number };
 export type LayoutRegion = { name: string; color?: string; x: number; y: number; width: number; height: number };
 export type LayoutText = { text: string; x: number; y: number; width: number };
 export type LayoutAnnotation = LayoutText & { kind: "excerpt" | "mark"; member: string };
@@ -266,7 +266,7 @@ export function compileCanvasSpec(spec: CanvasSpec, spacing = 1): CanvasIntent {
   const layout = computeCanvasLayout(spec, spacing);
   return parseCanvasIntent({
     canvas: spec.canvas,
-    nodes: layout.nodes.map((node) => ({ kind: "note", mode: "place", note: node.title, x: node.x, y: node.y, ...(node.appearance === undefined ? {} : { appearance: node.appearance }) })),
+    nodes: layout.nodes.map((node) => ({ kind: "note", mode: "place", note: node.title, ...(node.detail ? { detail: node.detail } : {}), x: node.x, y: node.y, ...(node.appearance === undefined ? {} : { appearance: node.appearance }) })),
     links: spec.edges.map((edge) => ({
       mode: "create",
       source: edge.from,
@@ -382,6 +382,7 @@ function placeNodes(spec: CanvasSpec, layers: number[][], spacing: number, geome
       const member = spec.members[node];
       nodes.push({
         title: member.title,
+        ...(member.detail ? { detail: member.detail } : {}),
         ...(member.appearance === undefined ? {} : { appearance: member.appearance }),
         x: spec.direction === "TB" ? along : across,
         y: spec.direction === "TB" ? across : along
@@ -490,9 +491,26 @@ function placeGroups(spec: CanvasSpec, groups: Group[], spacing: number, geometr
       const member = spec.members[node];
       return {
         title: member.title,
+        ...(member.detail ? { detail: member.detail } : {}),
         ...(member.appearance === undefined ? {} : { appearance: member.appearance }),
         x: (vertical ? along - alongMiddle : across - acrossMiddle) + 0,
         y: (vertical ? across - acrossMiddle : along - alongMiddle) + 0
       };
     });
+}
+
+export function noteCardSize(title: string, detail?: string | null, font = 17) {
+  const scale = font / 17;
+  const units = (s: string) => Array.from(s).reduce((sum, c) => sum + (c.codePointAt(0)! >= 0x2e80 ? 2 : 1), 0);
+  const label = title.trim() || "Untitled";
+  const width = Math.min(260, Math.max(detail ? 208 : 120, 32 + units(label) * 9.5, 32 + units(detail ?? "") * 7));
+  const capacity = Math.floor((width - 32) / 9.5);
+  let lines = 1, used = 0;
+  for (const word of label.split(/\s+/)) {
+    const count = units(word);
+    if (used && used + 1 + count > capacity) { lines++; used = 0; }
+    used += (used ? 1 : 0) + count;
+    while (used > capacity) { lines++; used -= capacity; }
+  }
+  return { width: Math.ceil(width * scale), height: Math.ceil(((detail ? 88 : 64) + (lines - 1) * 22.1) * scale) };
 }

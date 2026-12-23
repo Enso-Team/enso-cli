@@ -331,6 +331,8 @@ enso portal open "Detail"
 enso portal remove "Detail" --dry-run
 ```
 
+Give each note card a short description of its role with `enso node place "API" --detail "Validates access tokens"`. After each markdown edit, check the affected cards on this canvas with `enso node list`. Preserve `customDetail: true`. Refresh each generated line with `enso node update <id> --detail "Checks session cookies"`, even when the wording still fits. Verify the saved detail. Use `--clear-detail` to remove it. Canvas apply accepts `detail` on note placement and update, and `null` on update to clear it.
+
 Place a Note that already exists in the Vault. Write the markdown file first. There is no `node write` and no `node read`; open the file.
 
 `enso node rename "API" "Public API"` renames the Note's markdown file, rewrites `[[wikilinks]]` to it across the Vault, and updates Canvas references to it. Renaming the file by hand breaks its Links; use `node rename` instead. The new title is the filename stem: it has no `.md` suffix, cannot start with a dot or start or end with whitespace, and cannot contain `/`, `:`, `?`, `#`, `|`, `[`, `]`, control characters, or pre-encoded `%xx` sequences. Like `node move`, it finds the Node on the Canvas the app has open; to rename a Note placed elsewhere, `enso canvas open` a Canvas that holds it first. The result reports `from`, `to`, `changed`, `rewrittenWikilinks`, `unreadableNotes` (Notes whose wikilinks could not be scanned), and `updatedCanvases`. An app that predates the command fails with `app_outdated`.

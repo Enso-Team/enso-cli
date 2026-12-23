@@ -1,7 +1,7 @@
 import { z } from "zod/v3";
 import { EnsoError } from "./errors.js";
 import { VISUAL_COLOR_GRAMMAR, linkDirectionSchema, visualColorSchema } from "./link-model.js";
-import { nodeAppearanceSchema } from "./node-appearance.js";
+import { nodeAppearanceSchema, nodeDetailSchema } from "./node-appearance.js";
 
 // A canvas spec is a graph JSON: members, edges, clusters, direction. Layout compiles
 // it into a place-only apply patch. Titles are vault files, never mermaid ids.
@@ -19,11 +19,12 @@ const directionHintSchema = z.preprocess(
 const memberSchema = z.union([
   nonEmpty.transform((title) => ({
     title,
+    detail: undefined as string | undefined,
     appearance: undefined as z.infer<typeof nodeAppearanceSchema> | undefined,
     excerpt: undefined as string | undefined,
     mark: undefined as string | undefined
   })),
-  z.object({ title: nonEmpty, appearance: nodeAppearanceSchema.optional(), excerpt: nonEmpty.optional(), mark: nonEmpty.optional() }).strict()
+  z.object({ title: nonEmpty, detail: nodeDetailSchema.optional(), appearance: nodeAppearanceSchema.optional(), excerpt: nonEmpty.optional(), mark: nonEmpty.optional() }).strict()
 ]);
 
 // A canvas Mark speaks for the whole drawing, such as its takeaway or a legend. Layout stacks

@@ -63,6 +63,8 @@ Treat each user revision as an edit to the current Canvas. Inspect its affected 
 
 Link each addition to the Nodes it relates to. It lands beside them, and Nodes that were on the Canvas before you started stay where they are.
 
+Give each note card a short description of its role with `enso node place "API" --detail "Validates access tokens"`. After each markdown edit, check the affected cards on this canvas with `enso node list`. Preserve `customDetail: true`. Refresh each generated line with `enso node update <id> --detail "Checks session cookies"`, even when the wording still fits. Verify the saved detail. Use `--clear-detail` to remove it. Canvas apply accepts `detail` on note placement and update, and `null` on update to clear it.
+
 When editing a Note's markdown, keep its `<!-- annotation:<id>:start -->` and `:end -->` markers, which hold its Excerpts' passages.
 
 Move a Mark into a Note with `enso mark add-to-note` or `drop-to-note` when the user asks.

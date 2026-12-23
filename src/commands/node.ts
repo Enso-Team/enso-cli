@@ -1,7 +1,13 @@
-import { safeTitle, EnsoError, type EnsoEnvelope, placementSelector, validateNotePath, nodePictureSchema, nodePictureWidthSchema } from "@enso-app/core";
+import { nodeDetailSchema, safeTitle, EnsoError, type EnsoEnvelope, placementSelector, validateNotePath, nodePictureSchema, nodePictureWidthSchema } from "@enso-app/core";
 import { Command, InvalidArgumentError } from "commander";
 import { parseNodeAppearance, parseGlyphSize, parseFontSize, parseTitleGap, parseRatioLock } from "../node-appearance.js";
 import { BridgeClient } from "../client.js";
+
+function parseDetail(text: string): string {
+  const result = nodeDetailSchema.safeParse(text);
+  if (!result.success) throw new InvalidArgumentError("Detail must be one line of 1–64 characters");
+  return result.data;
+}
 
 function parseCoord(value: string | undefined, name: string): number | undefined {
   if (value === undefined) return undefined;
@@ -54,12 +60,13 @@ export function registerNode(program: Command): void {
     .option("--font-size <points>", "Title size in World points", parseFontSize)
     .option("--title-gap <points>", "Icon/title gap in World points", parseTitleGap)
     .option("--lock-ratio <boolean>", "Scale the whole Node proportionally: true or false", parseRatioLock)
+    .option("--detail <text>", "One line describing the note’s role on this canvas", parseDetail)
     .option("--appearance <value>", "Node visual form; card resets it", parseNodeAppearance)
     .option("--canvas <selector|current>", "target canvas")
     .option("--x <number>", "world-space center x (omit to auto-place at viewport center)")
     .option("--y <number>", "world-space center y (omit to auto-place at viewport center)")
     .option("--dry-run", "validate without mutating")
-    .action(async (note: string, options: { appearance?: string; glyphSize?: number; fontSize?: number; titleGap?: number; lockRatio?: boolean; canvas?: string; x?: string; y?: string; dryRun?: boolean }) => {
+    .action(async (note: string, options: { detail?: string; appearance?: string; glyphSize?: number; fontSize?: number; titleGap?: number; lockRatio?: boolean; canvas?: string; x?: string; y?: string; dryRun?: boolean }) => {
       validateNotePath(note, "note");
       const x = parseCoord(options.x, "x");
       const y = parseCoord(options.y, "y");
@@ -68,6 +75,7 @@ export function registerNode(program: Command): void {
         body: {
           kind: "note",
           title: placementSelector(note),
+          ...(options.detail !== undefined ? { detail: options.detail } : {}),
           ...(options.appearance !== undefined ? { appearance: options.appearance } : {}),
           ...(options.glyphSize !== undefined ? { glyphSize: options.glyphSize } : {}),
           ...(options.fontSize !== undefined ? { fontSize: options.fontSize } : {}),
@@ -85,9 +93,11 @@ export function registerNode(program: Command): void {
   node
     .command("update")
     .option("--picture <path-or-identity>", "Vault picture path or identity")
+    .option("--clear-detail", "Remove the generated detail")
     .option("--clear-picture", "Take off the picture")
     .option("--picture-width <points>", "Picture width in World points")
     .argument("<selector>")
+    .option("--detail <text>", "One line describing the note’s role on this canvas", parseDetail)
     .option("--appearance <value>", "Node visual form; card resets it", parseNodeAppearance)
     .option("--glyph-size <points>", "Icon width in World points", parseGlyphSize)
     .option("--clear-glyph-size", "Derive icon size from title font size")
@@ -95,17 +105,19 @@ export function registerNode(program: Command): void {
     .option("--title-gap <points>", "Icon/title gap in World points", parseTitleGap)
     .option("--lock-ratio <boolean>", "Scale the whole Node proportionally: true or false", parseRatioLock)
     .option("--dry-run", "validate without mutating")
-    .action(async (selector: string, options: { appearance?: string; glyphSize?: number; clearGlyphSize?: boolean; picture?: string; clearPicture?: boolean; pictureWidth?: string; fontSize?: number; titleGap?: number; lockRatio?: boolean; dryRun?: boolean }) => {
+    .action(async (selector: string, options: { detail?: string; appearance?: string; glyphSize?: number; clearDetail?: boolean; clearGlyphSize?: boolean; picture?: string; clearPicture?: boolean; pictureWidth?: string; fontSize?: number; titleGap?: number; lockRatio?: boolean; dryRun?: boolean }) => {
+      if (options.clearDetail && options.detail !== undefined) throw new InvalidArgumentError("Choose detail or clear-detail");
       if (options.clearPicture && (options.picture !== undefined || options.pictureWidth !== undefined)) throw new InvalidArgumentError("Choose clear-picture or picture and picture-width");
       const picture = options.picture === undefined ? undefined : nodePictureSchema.parse(options.picture);
       const width = options.pictureWidth === undefined ? undefined : nodePictureWidthSchema.parse(Number(options.pictureWidth));
       if (options.clearGlyphSize && options.glyphSize !== undefined) throw new InvalidArgumentError("Choose glyph-size or clear-glyph-size");
-      if (picture === undefined && !options.clearPicture && width === undefined && options.appearance === undefined && options.glyphSize === undefined && !options.clearGlyphSize && options.fontSize === undefined && options.titleGap === undefined && options.lockRatio === undefined) {
-        throw new InvalidArgumentError("Provide appearance, glyph-size, clear-glyph-size, font-size, title-gap, or lock-ratio");
+      if (options.detail === undefined && !options.clearDetail && picture === undefined && !options.clearPicture && width === undefined && options.appearance === undefined && options.glyphSize === undefined && !options.clearGlyphSize && options.fontSize === undefined && options.titleGap === undefined && options.lockRatio === undefined) {
+        throw new InvalidArgumentError("Provide detail, clear-detail, appearance, glyph-size, clear-glyph-size, font-size, title-gap, or lock-ratio");
       }
       return new BridgeClient().request(`/v1/nodes/${encodeURIComponent(selector)}`, {
         method: "PUT",
         body: {
+          ...(options.clearDetail ? { detail: null } : options.detail !== undefined ? { detail: options.detail } : {}),
           ...(picture !== undefined ? { appearancePicture: picture } : options.clearPicture ? { appearancePicture: null } : {}),
           ...(width !== undefined ? { width } : {}),
           ...(options.appearance !== undefined ? { appearance: options.appearance } : {}),
