@@ -151,6 +151,29 @@ describe("check", () => {
       const result = await run(["check", root]);
       expect(result.code).toBe(0);
     });
+
+    it.each([
+      ["a shorter fence", "````md\n```\n[[Ghost Service]]\n```\n````"],
+      ["a fence of the other character", "```\n~~~\n[[Ghost Service]]\n```"],
+      ["a fence with an info string", "```\n```ts\n[[Ghost Service]]\n```"]
+    ])("keeps a code block open past %s", async (_name, body) => {
+      const root = fixture({ "Gateway.md": note("Gateway", body) });
+      const result = await run(["check", root]);
+      expect(result.code).toBe(0);
+    });
+
+    it.each([
+      ["a nested fence", "````md\n```\n````\n[[Ghost Service]]"],
+      ["a longer closing fence", "```\ncode\n````\n[[Ghost Service]]"],
+      ["a one-line code span", "```code```\n[[Ghost Service]]"]
+    ])("still checks wikilinks after %s", async (_name, body) => {
+      const root = fixture({ "Gateway.md": note("Gateway", body) });
+      const result = await run(["check", root]);
+      expect(result.code).toBe(1);
+      expect(violations(result.stderr)).toEqual([
+        expect.objectContaining({ code: "unresolved_wikilink", details: expect.objectContaining({ target: "Ghost Service" }) })
+      ]);
+    });
   });
 
   describe("outlines", () => {
