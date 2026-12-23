@@ -8,6 +8,10 @@ Before offering layouts or changing an arrangement, read [diagram-design.md](dia
 
 Then work out what the user needs to understand, and offer two or three layouts as one-line sketches, such as "a map of the files the question touches, each flow a path of Links in its own color". Recommend one and wait for the user's pick, then build the layout they chose. A revision keeps the Canvas's layout unless the user asks for a new one.
 
+## Check the installed CLI skill
+
+Once per session, when Node and network access are available, run `node scripts/check-remote.mjs` from the skill root (the directory containing SKILL.md). Report differences from upstream briefly. Local edits can also cause differences. Keep installed files intact and continue the task if the check is unavailable.
+
 ## Work through the CLI
 
 Use the Enso CLI for app inspection and edits. Refresh live IDs and geometry after relevant edits. Computer use is reserved for an explicit request to operate the native UI.
