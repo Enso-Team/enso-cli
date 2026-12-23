@@ -23,7 +23,7 @@ Build a **crosswalk**: one row per source element with its Enso counterpart.
 - nested sub-diagram → Portal;
 - merged or dropped element → the reason.
 
-Each source group becomes a Region: declare it in `regions` and place its Nodes `in` it. The source's flow direction becomes the intent's `direction`. For nested boundaries such as subnets inside a VPC, draw inner regions first and derive each enclosing region from their bounds plus padding. Where the source is ambiguous, such as an unlabeled arrow or an overloaded box, ask in a question Mark and keep the source's wording until the user answers. When the user also wants the design checked against code, gather repository evidence as well and record each mismatch in the Note as an observation.
+Each source group becomes a Region: declare it in `regions` and place its Nodes `in` it. The source's flow direction becomes the intent's `direction`. For nested boundaries such as subnets inside a VPC, use `enso layout` with the innermost boundaries as clusters, then draw each enclosing region with `canvas apply` from the inner regions' bounds plus padding. Where the source is ambiguous, such as an unlabeled arrow or an overloaded box, ask in a question Mark and keep the source's wording until the user answers. When the user also wants the design checked against code, gather repository evidence as well and record each mismatch in the Note as an observation.
 
 The crosswalk is complete when every source box, arrow, boundary, and annotation has a row.
 

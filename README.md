@@ -123,11 +123,9 @@ notes, files and sync writes.
 
 ## For agents
 
-The CLI packages [the Enso skill](skills/enso/SKILL.md) for coding agents. Enso MCP also supplies instructions with its tools. The prompt box attaches a canvas reference containing `canvasTarget`. The skill directs the agent to use MCP for that canvas and report any access problem. The target identifies the intended canvas even if the active tab changes. The app can return `target_not_active` when the operation requires the open tab.
+The CLI packages [the Enso skill](skills/enso/SKILL.md). When Enso MCP tools are available, the skill hands off to the instructions served by Enso. Prompt box requests and attached canvas references stay on MCP unless the user explicitly requests the CLI.
 
-External agents with both integrations prefer MCP. Without a canvas reference they can use the CLI for capabilities that MCP lacks. Users can explicitly request the CLI.
-
-For a CLI-only agent, install `@enso-app/cli` and run `enso setup`. Follow the bundled CLI reference and report any setup blocker with its hint.
+For CLI-only agents, install `@enso-app/cli` and run `enso setup`. The [CLI workflow](skills/enso/references/cli.md) covers setup, canvas editing and verification.
 
 Run `node scripts/check-remote.mjs` from the installed skill directory to compare files with the public `Enso-Team/enso-cli` main branch. The check fetches GitHub tree metadata and compares file IDs locally. A difference can reflect an upstream change or a local edit. Review differences before reinstalling. `ENSO_CLI_NO_UPDATE_CHECK=1` disables the request. The `enso status` skill check compares local copies with the installed CLI bundle.
 
