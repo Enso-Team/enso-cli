@@ -1,16 +1,34 @@
-# Canvas operations
+# CLI canvas operations
 
-Read this before a first build, and when recovering from an apply failure.
+For agent onboarding, run `enso setup` and report any structured blocker and its hint to the person. This preserves the Local agent access setting. Start with `enso status`, `enso vault current`, and `enso canvas list`. When `status` reports `skill.stale`, pass its hint to the user. Write and read Note markdown in the returned Vault `path`. Select the intended Canvas. Each command captures one stable target; `current` captures the active Canvas once for that invocation. Use `--canvas <name|ref|canvasID>` for selection. For an unbound operation that requires a different active Canvas, ask before navigating unless the user already authorized it. Use a separate `enso canvas open <selector>` before editing. Create a missing Canvas with `enso canvas create` when the request authorizes it. Run `enso vault create <path>` only when the user asks for a new Vault, and add `--sync` only when they ask for it synced.
+
+When a caller supplies `ENSO_VAULT_ID` and `ENSO_CANVAS_ID`, preserve that immutable binding on every CLI call. Use no `--canvas` override or navigation; apply/layout inputs use `current` or the bound `canvasID`. Partial bindings and conflicting targets fail. The equivalent flags are `--vault-id <uuid> --canvas-id <uuid>`. Binding checks correctness; app credentials govern access. On `target_not_active`, `wrong_vault`, or `target_changed`, report the error and inspect possible partial effects when the intended target is available. Let the person choose navigation and retries. Targeted commands require app bridge contract 3.
+
+For revisions, inspect elements with `enso context --canvas <target>`. Read writing with `enso mark list`. For implementation from a Canvas, use `enso context --canvas <target> --spec` and read the referenced Notes. With a binding, omit `--canvas` throughout.
 
 ## Files and target
 
 A Note's identity is the filename stem or Vault-relative path. Before writing a note, choose a nonempty filename other than `.` or `..`, with safe folder components and at most 255 UTF-8 bytes including `.md`. Use spaces, Unicode, and safe punctuation freely. Separators, colons, and control characters belong outside a filename component. The CLI validates canvas names, portal titles, and note placement paths before its mutations; the agent owns validation before direct filesystem writes. Place members must exist as markdown files. Before placing new Notes or adding wikilinks, run `enso check "<path>"` on that folder. Wikilink examples inside backticks or fenced blocks are literal text.
 
-Use an exact Canvas selector or stable `canvasID` from `enso canvas list`. Each invocation resolves one stable vault/canvas pair and reuses it across requests, batches and dry runs. Open another Canvas as a separate explicit `enso canvas open <target>` action before targeting it; named apply/layout commands also require that target to be active. With an immutable vault/canvas binding, keep apply/layout `canvas` as `current` or the bound `canvasID` and preserve the binding. Handle inactive or changed targets by reporting the error and inspecting partial effects before a retry.
-
-Use `enso setup` for agent onboarding and report its structured blockers and hints to the person. It preserves the person's Local agent access setting. Continue from `enso status` when `ok: true`. If Enso is closed, launch it and retry. For unavailable Local agent access or incompatible CLI/app versions, report `error.details.hint` so the user can resolve setup.
-
 ## Grow a diagram
+
+Write to the Canvas with `enso canvas apply` so the diagram grows while the user watches:
+
+1. Send one small intent per step: a Node with its Links, and its Excerpt or Mark. Leave out `x` and `y`, and the CLI places the Node beside its neighbors. When the Node belongs to a Region, place it `in` that Region.
+2. Start at the beginning of the main path, and link each new Node to one already placed.
+3. Set `direction` in the first intent.
+
+Quote each Excerpt passage exactly as the markdown file holds it.
+
+Small edits go through `canvas apply` too, as an intent carrying only the change. Apply without a dry run, except for the commands that rewrite Notes: `enso node rename`, `enso excerpt source`, `enso excerpt remove-from-note`, `enso mark add-to-note`, `enso mark drop-to-note`, and `enso link delete`. Use `enso layout` when the user asks to rearrange a Canvas, or for Regions nested inside Regions.
+
+Give each note card a short description of its role with `enso node place "API" --detail "Validates access tokens"`. After each markdown edit, check the affected cards on this canvas with `enso node list`. Preserve `customDetail: true`. Refresh each generated line with `enso node update <id> --detail "Checks session cookies"`, even when the wording still fits. Verify the saved detail. Use `--clear-detail` to remove it. Canvas apply accepts `detail` on note placement and update, and `null` on update to clear it.
+
+Dress a Note’s Node in a screenshot with `enso node update <selector> --picture Screens/Login.png --picture-width 110`; take it off with `--clear-picture`. Canvas apply note place/update accepts `appearancePicture`, `width`, and `titleWidth`.
+
+Move a Mark into a Note with `enso mark add-to-note` or `drop-to-note` when the user asks.
+
+After every build or placement change, run `enso context --diagnostics` and follow “Inspect and repair” in [diagram-design.md](diagram-design.md). Use `enso context --vision` for the final visual check.
 
 Write each step's intent to a temporary JSON file outside the Vault, or pass it with `--json`. A step adds one Node with the Links to Nodes already placed, plus its Excerpt or Mark:
 

@@ -4,6 +4,16 @@ description: Work with the user on an Enso Canvas. Use when they want something 
 ---
 # Enso
 
+## Choose the tool and keep the target
+
+Follow the user's tool choice. In Enso's prompt box and in external coding agents, prefer Enso MCP whenever it supports the task. Look for `enso_canvas_context`, `enso_canvas_add` and `enso_canvas_apply` under the provider's tool prefix. Keep the user's view in place. Reserve native UI control for an explicit request.
+
+- Treat a supplied pair of `ENSO_VAULT_ID` and `ENSO_CANVAS_ID` as an immutable target across tools. Stop on partial or conflicting bindings.
+- **MCP** — Use the latest Enso canvas chip's `canvasTarget` (vaultID and canvasID) or the bound pair. Pass it to every call, even when the user switches canvases. For a request about the open canvas with neither, call `enso_canvas_context` once and retain the returned target. Confirm the intended canvas before writing if its identity is unclear.
+- **CLI** — For CLI-only sessions, explicit CLI requests or operations missing from MCP, read [references/canvas-operations.md](references/canvas-operations.md). Carry any known target through both binding flags. Keep CLI setup, navigation and verification in this path. After an error, inspect the same target for partial changes before retrying.
+
+Once per session, when Node and network access are available, run `node scripts/check-remote.mjs` from this skill's directory. Report differences from upstream briefly. Local edits can also cause differences. Keep installed files intact and continue the task if the check is unavailable.
+
 ## Goal
 
 The Canvas must immediately be comprehensible at a glance, without opening any of its Nodes. The broader message must be understandable from Note titles, Link labels, Marks, and Excerpts alone while deeper explanations reside in the Notes of the Nodes. Your chat reply is a caption. Name the Canvas and its key takeaways in a few lines, and put the explanation itself on the Canvas.
@@ -11,14 +21,6 @@ The Canvas must immediately be comprehensible at a glance, without opening any o
 Before offering layouts or changing an arrangement, read [references/diagram-design.md](references/diagram-design.md). When the Canvas maps code at any scope (the whole system, a module, or the files one question touches), or ports an existing diagram or design doc, also read [references/system-maps.md](references/system-maps.md).
 
 Then work out what the user needs to understand, and offer two or three layouts as one-line sketches, such as "a map of the files the question touches, each flow a path of Links in its own color". Recommend one and wait for the user's pick, then build the layout they chose. A revision keeps the Canvas's layout unless the user asks for a new one.
-
-## Work through the CLI
-
-Use the Enso CLI for app inspection and edits. Refresh live IDs and geometry after relevant edits. Computer use is reserved for an explicit request to operate the native UI.
-
-For agent onboarding, run `enso setup` and report any structured blocker and its hint to the person. Start with `enso status`, `enso vault current`, and `enso canvas list`. When `status` reports `skill.stale`, pass its hint to the user. Write and read Note markdown in the returned Vault `path`. Select the intended Canvas. Each command captures one stable target; `current` captures the active Canvas once for that invocation. Use `--canvas <name|ref|canvasID>` for selection. Open another Canvas with a separate explicit `enso canvas open <selector>` before editing it. Create a missing Canvas with `enso canvas create` when the request authorizes it. Run `enso vault create <path>` only when the user asks for a new Vault, and add `--sync` only when they ask for it synced.
-
-When a caller supplies `ENSO_VAULT_ID` and `ENSO_CANVAS_ID`, preserve that immutable binding on every CLI call. Use no `--canvas` override or navigation; apply/layout inputs use `current` or the bound `canvasID`. Partial bindings and conflicting targets fail. The equivalent flags are `--vault-id <uuid> --canvas-id <uuid>`. Binding checks correctness; app credentials govern access. On `target_not_active`, `wrong_vault`, or `target_changed`, report the error and inspect possible partial effects when the intended target is available. Let the person choose navigation and retries. Targeted commands require app bridge contract 3.
 
 ## Write on the canvas
 
@@ -43,46 +45,37 @@ A Mark is words on the Canvas that is not a part of a concept. Use Marks for the
 
 When the user asks a follow-up about the Canvas, answer on the Canvas. Add or revise the Marks, Excerpts, and Nodes that carry the answer, then caption the change in chat.
 
-## Build
+## Build with MCP
 
-Before a first build, and when an apply fails, read [references/canvas-operations.md](references/canvas-operations.md).
+For MCP, follow the server's instructions and read `enso://references/canvas-operations` before building or recovering from a failed edit. Use the bundled design references above when MCP resources are unavailable.
 
-Write to the Canvas with `enso canvas apply` so the diagram grows while the user watches:
-
-1. Send one small intent per step: a Node with its Links, and its Excerpt or Mark. Leave out `x` and `y`, and the CLI places the Node beside its neighbors. When the Node belongs to a Region, place it `in` that Region.
-2. Start at the beginning of the main path, and link each new Node to one already placed.
-3. Set `direction` in the first intent.
-
-Quote each Excerpt passage exactly as the markdown file holds it.
-
-Small edits go through `canvas apply` too, as an intent carrying only the change. Apply without a dry run, except for the commands that rewrite Notes: `enso node rename`, `enso excerpt source`, `enso excerpt remove-from-note`, `enso mark add-to-note`, `enso mark drop-to-note`, and `enso link delete`. Use `enso layout` when the user asks to rearrange a Canvas, or for Regions nested inside Regions.
+1. Inspect the target with `enso_canvas_context`. Read the Vault path from `enso_vault` and write each Note there before placing it.
+2. Grow the diagram with `enso_canvas_add`, one Node with its Links, Marks and Excerpts per call. Set `direction` on the first step. Start with the main path, link to placed Nodes and omit coordinates for automatic placement. Quote Excerpt passages exactly.
+3. Edit existing elements with `enso_canvas_apply` using IDs from context. After editing markdown, refresh each affected generated card description with `node.update` and a short `detail`, even when the wording still fits. Preserve `customDetail: true`.
+4. Refresh context after changes. Verify geometry, Links and saved details.
 
 ## Revise the existing explanation
 
-Treat each user revision as an edit to the current Canvas. Inspect its affected elements with `enso context --canvas <target>`, reuse their IDs, and preserve unaffected Notes, positions, and user adjustments.
+Treat each user revision as an edit to the current Canvas. Inspect the affected elements in context, reuse their IDs, and preserve unaffected Notes, positions, and user adjustments.
 
 Link each addition to the Nodes it relates to. It lands beside them, and Nodes that were on the Canvas before you started stay where they are.
 
-Give each note card a short description of its role with `enso node place "API" --detail "Validates access tokens"`. After each markdown edit, check the affected cards on this canvas with `enso node list`. Preserve `customDetail: true`. Refresh each generated line with `enso node update <id> --detail "Checks session cookies"`, even when the wording still fits. Verify the saved detail. Use `--clear-detail` to remove it. Canvas apply accepts `detail` on note placement and update, and `null` on update to clear it.
-
 When editing a Note's markdown, keep its `<!-- annotation:<id>:start -->` and `:end -->` markers, which hold its Excerpts' passages.
 
-Move a Mark into a Note with `enso mark add-to-note` or `drop-to-note` when the user asks.
+Move a Mark into a Note when the user asks.
 
 ## Act on writing on the Canvas
 
-When the user points at writing on the Canvas, read it with `enso mark list`. Handwriting carries an interpretation. Quote an unapproved interpretation back before acting on it.
+When the user points at writing on the Canvas, read the Marks in context. Handwriting carries an interpretation. Quote an unapproved interpretation back before acting on it.
 
 Writing addressed to you is a prompt. Do what it asks and add the result to the prompt: put a typed Mark with the answer directly below it, and place any new Nodes, Excerpts, or Marks beside it. The prompt stays in place.
 
 ## Build from a Canvas
 
-When a Canvas is the design for code or a mockup, read it with `enso context --canvas <target> --spec`, then read each member's `note` in the Vault. The spec view gives the structure: members, edges with their labels and colors, clusters, lines, and Marks for things to note for the entire design. Each Note describes its element.
+When a Canvas is the design for code or a mockup, inspect its structure in context and read the backing Notes in the Vault. Trace the relevant Nodes, Links, Regions, lines and Marks.
 
-## Verify
+## Verify with MCP
 
-After every build, layout change, or placement revision, run `enso context --canvas <target> --diagnostics` and follow "Inspect and repair" in [references/diagram-design.md](references/diagram-design.md). Crossing Links are fine while every label and line reads. Apply `{"canvas":"current","tidy":true}` only when `data.growth` reports `crowded` Nodes. Once diagnostics are clean, run `--vision` once before finishing and read the image as a reader who opens no Note. The takeaway, the main path, and each key sentence should be legible at that glance.
+After each build or placement change, use `enso_canvas_context` with `vision: true` on the same MCP target. Follow “Inspect and repair” in [references/diagram-design.md](references/diagram-design.md). If the viewport is unavailable, check the returned geometry and report the visual verification gap.
 
 Finish when a reader who opens no Note can state the answer from the Canvas alone, diagnostics show no fault that obstructs that reading, and every region holds exactly its members. If the Canvas needs chat to be understood, redraw the Canvas.
-
-Dress a Note’s Node in a screenshot with `enso node update <selector> --picture Screens/Login.png --picture-width 110`; take it off with `--clear-picture`. Canvas apply note place/update accepts `appearancePicture`, `width`, and `titleWidth`.

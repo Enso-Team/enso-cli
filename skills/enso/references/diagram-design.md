@@ -43,7 +43,7 @@ Place Nodes so Links travel through whitespace. Place each Excerpt beside its No
 
 ## Inspect and repair
 
-Use plain CLI context for element geometry, `context --diagnostics` for mechanical inspection, and `context --vision` for the glance. Each issue includes element IDs in `subjects`, viewport-space `bounds`, and world-space `worldBounds`. Choose moves from inspected positions and world-space bounds.
+Use canvas context for element geometry and vision for diagnostics and the visual check. Each issue includes element IDs in `subjects`, viewport-space `bounds`, and world-space `worldBounds`. Choose moves from inspected positions and world-space bounds.
 
 Diagnostics measure Nodes, Links, and labels. Check regions against the plain context geometry: compare each region's bounds with the other regions and with every non-member Node. Repair a crossing by moving the stray Node clear or redrawing the region from its members' bounds.
 
