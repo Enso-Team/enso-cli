@@ -162,13 +162,14 @@ function unresolvedWikilinks(files: Array<Prose & { file: string; generated?: bo
   const findings: CheckFinding[] = [];
   for (const source of files) {
     if (source.generated) continue;
-    let fenced = false;
+    let fence: string | undefined;
     source.body.split("\n").forEach((text, index) => {
-      if (/^\s*(```|~~~)/.test(text)) {
-        fenced = !fenced;
+      if (fence !== undefined) {
+        if (closesFence(text, fence)) fence = undefined;
         return;
       }
-      if (fenced) return;
+      fence = openingFence(text);
+      if (fence !== undefined) return;
       // A code span shows the syntax. `[[Target]]` in backticks is not a wikilink.
       const prose = text.replace(/`[^`]*`/g, (span) => " ".repeat(span.length));
       for (const match of prose.matchAll(WIKILINK_PATTERN)) {
@@ -184,6 +185,17 @@ function unresolvedWikilinks(files: Array<Prose & { file: string; generated?: bo
     });
   }
   return findings;
+}
+
+/** The marker that opens a fenced block. A backtick fence has no backticks after its marker. */
+function openingFence(text: string): string | undefined {
+  return /^\s*(`{3,}(?=[^`]*$)|~{3,})/.exec(text)?.[1];
+}
+
+/** A fence closes on a bare marker of the same character, at least as long as the one that opened it. */
+function closesFence(text: string, fence: string): boolean {
+  const marker = text.trim();
+  return marker.length >= fence.length && marker === fence[0].repeat(marker.length);
 }
 
 function wikilinkTarget(raw: string): string {
