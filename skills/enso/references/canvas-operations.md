@@ -86,4 +86,6 @@ For `ambiguous_selector` or `note_ambiguous`, pick one returned candidate, usual
 
 If `enso check` rejects a reference the app resolves, report the discrepancy and keep the reference that names the intended Note.
 
+Give each note card a short description of its role with `enso node place "API" --detail "Validates access tokens"`. After each markdown edit, check the affected cards on this canvas with `enso node list`. Preserve `customDetail: true`. Refresh each generated line with `enso node update <id> --detail "Checks session cookies"`, even when the wording still fits. Verify the saved detail. Use `--clear-detail` to remove it. Canvas apply accepts `detail` on note placement and update, and `null` on update to clear it.
+
 Dress a Note’s Node in a screenshot with `enso node update <selector> --picture Screens/Login.png --picture-width 110`; take it off with `--clear-picture`. Canvas apply note place/update accepts `appearancePicture`, `width`, and `titleWidth`.

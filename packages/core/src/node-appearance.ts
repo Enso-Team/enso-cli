@@ -11,3 +11,5 @@ export const nodePictureSchema = z.string().superRefine((value, ctx) => {
 }).nullable();
 export const nodePictureWidthSchema = z.number().finite().positive();
 export const nodePictureTitleWidthSchema = z.number().finite().min(24).nullable();
+
+export const nodeDetailSchema = z.string().trim().min(1).max(64).regex(/^[^\r\n\u2028\u2029]+$/u);

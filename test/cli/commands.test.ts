@@ -201,6 +201,21 @@ describe("commands", () => {
     expect(existsSync(folder)).toBe(false);
   });
 
+  it("places, refreshes and clears generated details", async () => {
+    await run(["node", "place", "API", "--detail", " Checks tokens "]);
+    await run(["node", "update", "API", "--detail", "Checks sessions"]);
+    await run(["node", "update", "API", "--clear-detail"]);
+    expect(calls.map(call => requestBody(call).detail)).toEqual(["Checks tokens", "Checks sessions", null]);
+  });
+
+  it("validates detail before contacting the bridge", async () => {
+    for (const value of [" ", "A\nB", "X".repeat(65)]) {
+      await expect(run(["node", "update", "API", "--detail", value])).rejects.toThrow("one line");
+    }
+    expect((await run(["node", "update", "API", "--detail", "A", "--clear-detail"])).stderr).toContain("Choose detail");
+    expect(calls).toHaveLength(0);
+  });
+
   it("passes Appearance on node place", async () => {
     const result = await run(["node", "place", "API", "--appearance", "api", "--dry-run"]);
     expect(result.code).toBe(0);

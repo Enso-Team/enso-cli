@@ -213,7 +213,7 @@ describe("growth with Regions", () => {
   it("draws a declared Region around its first member in the declared color, then grows it with the next", () => {
     const first = planGrowth(parseCanvasIntent({ canvas: "current", regions: [{ title: "Sync layer", color: "blue" }], nodes: [place("Client", { in: "Sync layer" })] }), { nodes: [] }, undefined, CANVAS, 0);
     const created = first.intent.primitives[0] as Record<string, any>;
-    expect(created).toMatchObject({ kind: "region", mode: "create", title: "Sync layer", color: "blue", x: CANVAS_WORLD_HOME.x, y: CANVAS_WORLD_HOME.y, width: CARD_GEOMETRY.nodeWidth + 2 * pad, height: CARD_GEOMETRY.nodeHeight + 2 * pad });
+    expect(created).toMatchObject({ kind: "region", mode: "create", title: "Sync layer", color: "blue", x: CANVAS_WORLD_HOME.x, y: CANVAS_WORLD_HOME.y, width: 120 + 2 * pad, height: 64 + 2 * pad });
     expect(first.intent.nodes[0]).not.toHaveProperty("in");
     expect(first.report?.regions.drawn).toEqual(["Sync layer"]);
 
@@ -223,7 +223,7 @@ describe("growth with Regions", () => {
     const resized = second.intent.primitives.find((primitive) => primitive.mode === "update") as Record<string, any>;
     expect(resized).toMatchObject({ id: REGION_ID });
     const box = boxOf(resized);
-    expect(box.maxY).toBeGreaterThanOrEqual(queue.y + CARD_GEOMETRY.nodeHeight / 2 + pad);
+    expect(box.maxY).toBeGreaterThanOrEqual(queue.y + 64 / 2 + pad);
     expect(second.report?.regions.resized).toEqual(["Sync layer"]);
   });
 

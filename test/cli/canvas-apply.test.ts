@@ -7,6 +7,22 @@ import { fixtureTarget, requestBody, calls, run, setupCliTest, tempDir } from ".
 setupCliTest();
 
 describe("canvas apply", () => {
+  it("compiles detail and verifies the resulting placement", () => {
+    const intent = parseCanvasIntent({ canvas: "current", nodes: [
+      { kind: "note", mode: "place", note: "API", x: 10, y: 20, detail: "Checks tokens" },
+      { kind: "note", mode: "update", selector: "Client", detail: null }
+    ] });
+    const context = { nodes: [{ title: "Client", id: "client" }] };
+    const writes = compileCanvasApply(intent, context).phases.flatMap(phase => phase.operations);
+    expect(writes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: "node.create", detail: "Checks tokens" }),
+      expect.objectContaining({ type: "node.update", detail: null })
+    ]));
+    const api = { title: "API", id: "api", position: { x: 10, y: 20 }, detail: "Checks tokens" };
+    expect(verifyCanvasIntent(intent, { nodes: [...context.nodes, api] }).ok).toBe(true);
+    expect(verifyCanvasIntent(intent, { nodes: [...context.nodes, { ...api, detail: "Stale" }] }).ok).toBe(false);
+  });
+
   it("passes picture placement, resizing, and clearing to patches", () => {
     const intent = parseCanvasIntent({ canvas: "current", nodes: [
       { kind: "note", mode: "place", note: "Login", x: 0, y: 0, appearancePicture: "Screens/Login.png", width: 110, titleWidth: 120 },
