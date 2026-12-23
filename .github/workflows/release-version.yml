@@ -6,9 +6,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   id-token: write
-  pull-requests: write
 
 concurrency:
   group: release-version
@@ -17,14 +16,18 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      # Conventional commits on main decide the next version. release-please keeps a
-      # release PR open with the bump and changelog. Merging it tags and publishes.
-      # The org keeps GITHUB_TOKEN from opening PRs, so a fine-grained PAT with
-      # contents and pull-requests write does it. Its pushes also fire CI on the PR.
+      - name: Authenticate Enso CLI Release via OIDC
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e  # v3.5.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7  # v5.0.0
         id: release
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
