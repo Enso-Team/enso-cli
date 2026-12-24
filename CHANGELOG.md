@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.0](https://github.com/Enso-Team/enso-cli/compare/v0.11.0...v0.12.0) (2026-12-24)
+
+
+### Features
+
+* **canvas:** refresh node descriptions alongside Markdown edits ([#159](https://github.com/Enso-Team/enso-cli/issues/159)) ([f0552fb](https://github.com/Enso-Team/enso-cli/commit/f0552fbc37dbcc5200675e77666c43846df0583c))
+
+
+### Bug Fixes
+
+* **cli:** ignore wikilinks inside nested code fences ([#158](https://github.com/Enso-Team/enso-cli/issues/158)) ([aef96c2](https://github.com/Enso-Team/enso-cli/commit/aef96c2c67ad815a795ea9d7a79d1b83d1af6fda))
+* **cli:** set up Enso on Windows and Linux ([#163](https://github.com/Enso-Team/enso-cli/issues/163)) ([2ce40f1](https://github.com/Enso-Team/enso-cli/commit/2ce40f1c95ee2214d5114e356e7d94338a79043d))
+* **skill:** prefer Enso MCP and isolate CLI instructions ([#162](https://github.com/Enso-Team/enso-cli/issues/162)) ([2d0706d](https://github.com/Enso-Team/enso-cli/commit/2d0706d5db07f15e3904089005a08796f93d5e2e))
+
 ## [0.11.0](https://github.com/Enso-Team/enso-cli/compare/v0.10.0...v0.11.0) (2026-11-27)
 
 
