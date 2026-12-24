@@ -1,9 +1,8 @@
 import { EnsoError, type EnsoEnvelope } from "@enso-app/core";
-import { execFile } from "node:child_process";
+import { runPackageManager } from "../package-manager.js";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, relative } from "node:path";
-import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { cliVersion } from "../version.js";
 import { inspectInstallation, packageDirectory } from "../installation.js";
@@ -12,7 +11,6 @@ import { Command } from "commander";
 import { z } from "zod/v3";
 import { agentIdsForDisplayNames, discoverSkillAgents, supportedSkillAgents } from "../skill-agents.js";
 
-const execFileAsync = promisify(execFile);
 const skillsInstallerPackage = "skills@1.7.1";
 const installerResultsSchema = z.array(z.object({
   name: z.string().optional(),
@@ -52,7 +50,7 @@ async function installAgent(source: string, installer: string, agent: string, ma
   let exitCode: number | string = 0;
   let cause: string | undefined;
   try {
-    ({ stdout, stderr } = await execFileAsync(installer, args, { maxBuffer: 1024 * 1024 * 10, timeout: 120000 }));
+    ({ stdout, stderr } = await runPackageManager(installer, args, { maxBuffer: 1024 * 1024 * 10, timeout: 120000 }));
   } catch (error) {
     const failure = error as { message?: string; stdout?: string; stderr?: string; code?: number | string };
     stdout = failure.stdout ?? "";
@@ -120,7 +118,7 @@ export async function installSkill(options: SkillInstallOptions = {}): Promise<E
 }
 
 function installerBin(manager: SkillInstaller): string {
-  return process.env.ENSO_CLI_SKILL_INSTALLER_BIN ?? (manager === "bun" ? "bunx" : process.platform === "win32" ? "npx.cmd" : "npx");
+  return process.env.ENSO_CLI_SKILL_INSTALLER_BIN ?? (manager === "bun" ? "bunx" : "npx");
 }
 
 function installerArgs(manager: SkillInstaller, args: string[]): string[] {
@@ -144,7 +142,7 @@ async function installTo(source: string, agents: string[], manager: SkillInstall
  */
 export async function refreshInstalledSkill(): Promise<SkillRefresh> {
   const manager = await installationManager();
-  const { stdout } = await execFileAsync(installerBin(manager), installerArgs(manager, ["list", "-g", "--json"]), { maxBuffer: 1024 * 1024 * 10, timeout: 120000 });
+  const { stdout } = await runPackageManager(installerBin(manager), installerArgs(manager, ["list", "-g", "--json"]), { maxBuffer: 1024 * 1024 * 10, timeout: 120000 });
   const installed = z.array(z.object({ name: z.string(), agents: z.array(z.string()) })).parse(JSON.parse(stdout)).find(skill => skill.name === "enso");
   if (!installed) return { refreshed: false, reason: "not_installed" };
   const { agents, unknownAgents } = agentIdsForDisplayNames(installed.agents);

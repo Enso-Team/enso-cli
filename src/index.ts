@@ -35,7 +35,7 @@ export function buildProgram(): Command {
   program
     .configureHelp({ showGlobalOptions: true })
     .name("enso")
-    .description("Local CLI for the Enso Mac app")
+    .description("Local CLI for the Enso desktop app")
     .version(cliVersion, "-v, --version", "print the installed CLI version")
     .option("--pretty", "format JSON output")
     .option("--canvas <selector>", "resolve one canvas name, ref or stable canvasID for this invocation", immutableOption)

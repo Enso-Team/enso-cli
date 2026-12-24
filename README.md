@@ -4,10 +4,11 @@ Local CLI for the Enso app. Markdown files live in the folder Enso has open. Thi
 
 ## Quick start
 
-Requirements: macOS, Enso app running, Node.js 20+.
+Open Enso on macOS, Windows or Linux. Install Node.js 20 or later with npm. Run the CLI on the same computer as Enso.
 
 ```sh
 npm install -g @enso-app/cli
+enso setup
 enso status --pretty
 ```
 
@@ -36,7 +37,11 @@ enso skill install --installer bun --agent codex
 npx skills list -g
 ```
 
-`enso setup` launches the installed Mac app when its bridge needs discovery, pairs through the app token file, checks the bridge contract, and installs the bundled skill. It reports the app version and capabilities when the app provides them, and marks missing information as unknown. Disabled Local agent access requires the person to enable it in Enso Settings. Vault folder grants require the person to approve the app's permission panel when opening that vault.
+`enso setup` pairs with the running app through its token file, checks the bridge contract, and installs the bundled skill. It can launch the installed Mac app or the default per-user Windows installation. For a Linux AppImage or a custom Windows installation, open Enso first or set `ENSO_APP_PATH` to the absolute path of the executable. On Linux, give the AppImage execute permission first.
+
+Pairing and skill state live in `%LOCALAPPDATA%\Enso CLI` on Windows, `$XDG_CONFIG_HOME/enso-cli` (default `~/.config/enso-cli`) on Linux, and `~/Library/Application Support/Enso CLI` on macOS. `ENSO_CLI_CONFIG_DIR` overrides this location.
+
+Setup reports the app version and capabilities when the app provides them, and marks missing information as unknown. Disabled Local agent access requires the person to enable it in Enso Settings. Vault folder grants require the person to approve the app's permission panel when opening that vault.
 
 `enso skill install` detects installed agents and installs to every supported global target, including Codex and Claude Code. Detected project-only agents appear in `skippedAgents`. `--agent` selects specific targets. Both installation commands run without prompts and report each target's status, skipped project-only targets, failures, and package-owned skill provenance. Explicit targets use supported ids such as `codex` and `claude-code`.
 

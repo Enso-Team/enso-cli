@@ -1,6 +1,6 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { z } from "zod/v3";
 
 export const defaultBridgeUrl = process.env.ENSO_BRIDGE_URL ?? "http://127.0.0.1:17650";
@@ -15,6 +15,14 @@ export type EnsoConfig = z.infer<typeof configSchema>;
 
 export function configDir(): string {
   if (process.env.ENSO_CLI_CONFIG_DIR) return process.env.ENSO_CLI_CONFIG_DIR;
+  if (process.platform === "win32") {
+    const local = process.env.LOCALAPPDATA;
+    return join(local && isAbsolute(local) ? local : join(homedir(), "AppData", "Local"), "Enso CLI");
+  }
+  if (process.platform === "linux") {
+    const config = process.env.XDG_CONFIG_HOME;
+    return join(config && isAbsolute(config) ? config : join(homedir(), ".config"), "enso-cli");
+  }
   return join(homedir(), "Library", "Application Support", "Enso CLI");
 }
 
