@@ -22,3 +22,16 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  windows-setup:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node dist/index.js --version
+      - run: npm test -- test/desktop-tools.test.ts test/cli/setup.test.ts

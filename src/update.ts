@@ -1,16 +1,14 @@
 import { EnsoError } from "@enso-app/core";
-import { execFile } from "node:child_process";
+import { runPackageManager } from "./package-manager.js";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { promisify } from "node:util";
 import type { Command } from "commander";
 import { z } from "zod/v3";
 import { configDir } from "./config.js";
 import { inspectInstallation, type Installation } from "./installation.js";
 import { cliVersion } from "./version.js";
 
-const execute = promisify(execFile);
 const packageName = "@enso-app/cli";
 const registry = "https://registry.npmjs.org";
 const dayMs = 24 * 60 * 60 * 1000;
@@ -107,15 +105,15 @@ export async function updateCli(checkOnly: boolean): Promise<{ installedVersion:
   if (!installation.automatic) throw new EnsoError("update_install_location", "Use the installation's local update action", { ...installation, hint: installation.updateCommand });
   try {
     if (installation.owner === "bun") {
-      await execute("bun", ["add", "--global", `${packageName}@${latest}`, "--registry", registry], { cwd: dirname(packageDirectory), timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+      await runPackageManager("bun", ["add", "--global", `${packageName}@${latest}`, "--registry", registry], { cwd: dirname(packageDirectory), timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
     } else {
-      const { stdout: npmVersion } = await execute("npm", ["--version"], { timeout: 5000 });
+      const { stdout: npmVersion } = await runPackageManager("npm", ["--version"], { timeout: 5000 });
       const npmMajor = Number(/^(\d+)\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$/.exec(npmVersion.trim())?.[1]);
       if (!Number.isSafeInteger(npmMajor)) throw new Error("npm returned an invalid version");
       const installArgs = ["install", "--global", `${packageName}@${latest}`, "--registry", registry, "--engine-strict"];
       // Global installs ignore package.json's allowScripts; npm 12 requires explicit approval for the native binding.
       if (npmMajor >= 12) installArgs.push("--allow-scripts=better-sqlite3");
-      await execute("npm", installArgs, { cwd: dirname(packageDirectory), timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+      await runPackageManager("npm", installArgs, { cwd: dirname(packageDirectory), timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
     }
     const installed = z.object({ version: stableVersion }).parse(JSON.parse(readFileSync(join(packageDirectory, "package.json"), "utf8")));
     if (installed.version !== latest) throw new Error("The installed version differs from the requested version");

@@ -1,7 +1,7 @@
 {
   "name": "@enso-app/cli",
   "version": "0.11.0",
-  "description": "Local command line interface for the Enso Mac app.",
+  "description": "Local command line interface for the Enso desktop app.",
   "type": "module",
   "bin": {
     "enso": "dist/index.js"
