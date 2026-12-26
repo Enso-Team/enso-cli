@@ -78,7 +78,7 @@ export function changesGraph(intent: CanvasIntent): boolean {
 }
 
 export function planGrowth(intent: CanvasIntent, context: unknown, previous: Growth | undefined, canvasID: string, now: number): GrowthPlan {
-  const canvas = readCanvas(context);
+  const canvas = readCanvas(context, intent.nodes);
   const { growth: continued, ended } = continueGrowth(previous, canvas, canvasID, now);
   const grows = Boolean(intent.tidy)
     || intent.regions.length > 0
@@ -135,11 +135,8 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
   const shapeOf = (key: string): Geometry => {
     const placed = fresh.find(node => node.note === key);
     const existing = older(key) ?? canvas.find(key);
-    const shape = nodeShape(geometry, placed?.appearance ?? existing?.appearance);
-    const bounds = boundsBox(existing?.bounds);
-    if (bounds) return { ...shape, nodeWidth: bounds.maxX - bounds.minX, nodeHeight: bounds.maxY - bounds.minY };
-    if (placed?.appearancePicture) return { ...shape, nodeWidth: Math.max(shape.nodeWidth, placed.width ?? 0, placed.titleWidth ?? 0) };
-    if (!placed || (placed.appearance && placed.appearance !== "card")) return shape;
+    const shape = nodeShape(geometry, placed, existing);
+    if (!placed || placed.appearancePicture || (placed.appearance && placed.appearance !== "card")) return shape;
     const size = noteCardSize(placed.note.split("/").pop()!.replace(/\.md$/i, ""), placed.detail, placed.fontSize);
     return { ...shape, nodeWidth: size.width, nodeHeight: size.height };
   };
@@ -166,7 +163,7 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
       ...statics.filter((item) => item.key !== key).map((item) => item.box),
       ...placedOthers.map(([otherKey, other]) => nodeBox(toWorld(other), otherKey))
     ];
-    if (statics.some((item) => item.key !== key && overlaps(box, item.box)) || annotations.some((other) => overlaps(box, other))) return true;
+    if (occupied.some((other) => overlaps(box, other)) || annotations.some((other) => overlaps(box, other))) return true;
     if (lane.some((item) => occupied.some((other) => overlaps(item, other)))) return true;
     const otherLanes = [...staticLanes, ...placedOthers.flatMap(([other, at]) => lanes.planned(other, toWorld(at)))];
     if (otherLanes.some((other) => overlaps(box, other))) return true;
@@ -313,19 +310,39 @@ type Canvas = {
   find: (selector: string) => Item | undefined;
 };
 
-function readCanvas(context: unknown): Canvas {
+function readCanvas(context: unknown, changes: CanvasIntent["nodes"] = []): Canvas {
   const data = contextObject(context) ?? {};
   const nodes = readArray(data, "nodes");
+  const find = (selector: string) => {
+    const found = nodes.filter((node) => noteMatches(identity(node), selector));
+    return found.length === 1 ? found[0] : undefined;
+  };
+  for (const change of changes) {
+    if (change.kind !== "note" || change.mode !== "update" || (change.width === undefined && change.titleWidth === undefined)) continue;
+    const node = find(change.selector);
+    const box = node && contextNodeBox(node);
+    if (!node || !box) continue;
+    const picture = contextObject(node.pictureSize);
+    const oldWidth = typeof picture?.width === "number" ? picture.width : box.maxX - box.minX;
+    const pictureWidth = change.width ?? oldWidth;
+    const titleWidth = change.titleWidth === undefined ? node.titleWidth : change.titleWidth;
+    const width = Math.max(pictureWidth, typeof titleWidth === "number" ? titleWidth : 0);
+    const oldHeight = typeof picture?.height === "number" ? picture.height : 0;
+    const pictureHeight = oldWidth > 0 ? oldHeight * pictureWidth / oldWidth : oldHeight;
+    const height = box.maxY - box.minY - oldHeight + pictureHeight;
+    const x = (box.minX + box.maxX - width) / 2;
+    const y = (box.minY + box.maxY - height) / 2;
+    nodes[nodes.indexOf(node)] = {
+      ...node, bounds: { x, y, width, height }, titleWidth,
+      pictureSize: { width: pictureWidth, height: pictureHeight }
+    };
+  }
   return {
-    nodes,
+    nodes, find,
     links: readArray(data, "links"),
     excerpts: readArray(data, "excerpts"),
     marks: readArray(data, "marks"),
-    groups: readArray(data, "diagramPrimitives").filter((primitive) => primitive.kind === "group"),
-    find: (selector) => {
-      const found = nodes.filter((node) => noteMatches(identity(node), selector));
-      return found.length === 1 ? found[0] : undefined;
-    }
+    groups: readArray(data, "diagramPrimitives").filter((primitive) => primitive.kind === "group")
   };
 }
 
@@ -684,23 +701,24 @@ function placeAnnotations(intent: CanvasIntent, canvas: Canvas, direction: Direc
 
 type Located = { point: Point; geometry: Geometry };
 
-/** The growth's spacing steps with the card or symbol size a Node of `appearance` draws at. */
-function nodeShape(steps: Geometry, appearance: unknown): Geometry {
+function nodeShape(steps: Geometry, change: CanvasIntent["nodes"][number] | undefined, existing: Item | undefined): Geometry {
+  const appearance = (change && "appearance" in change ? change.appearance : undefined) ?? existing?.appearance;
   const shape = isSymbolAppearance(typeof appearance === "string" ? appearance : undefined) ? SYMBOL_GEOMETRY : CARD_GEOMETRY;
-  return { ...steps, nodeWidth: shape.nodeWidth, nodeHeight: shape.nodeHeight };
+  const bounds = boundsBox(existing?.bounds);
+  if (bounds) return { ...steps, nodeWidth: bounds.maxX - bounds.minX, nodeHeight: bounds.maxY - bounds.minY };
+  const picture = change?.mode === "place" && change.appearancePicture ? change : undefined;
+  return { ...steps, nodeWidth: Math.max(shape.nodeWidth, picture?.width ?? 0, picture?.titleWidth ?? 0), nodeHeight: shape.nodeHeight };
 }
 
 function nodeLocator(intent: CanvasIntent, canvas: Canvas, growth: Growth | undefined): (selector: string) => Located | undefined {
-  const geometryOf = (appearance: unknown): Geometry => nodeShape(growth?.symbols ? SYMBOL_GEOMETRY : CARD_GEOMETRY, appearance);
+  const steps = growth?.symbols ? SYMBOL_GEOMETRY : CARD_GEOMETRY;
   return (selector) => {
     const placed = intent.nodes.find((node) => (node.mode === "place" && sameNote(node.note, selector, canvas)) || ("selector" in node && sameNote(node.selector, selector, canvas)));
-    const appearance = (placed && "appearance" in placed ? placed.appearance : undefined) ?? canvas.find(selector)?.appearance;
-    if (placed && "x" in placed && placed.x !== undefined && placed.y !== undefined) return { point: { x: placed.x, y: placed.y }, geometry: geometryOf(appearance) };
     const own = growth?.nodes.find((node) => sameNote(node.note, selector, canvas));
-    if (own) return { point: { x: own.x, y: own.y }, geometry: geometryOf(appearance ?? canvas.find(own.note)?.appearance) };
-    const found = canvas.find(selector);
-    const point = found && position(found);
-    return point ? { point, geometry: geometryOf(found?.appearance) } : undefined;
+    const found = canvas.find(selector) ?? (own && canvas.find(own.note));
+    const point = placed && "x" in placed && placed.x !== undefined && placed.y !== undefined
+      ? { x: placed.x, y: placed.y } : own ?? (found && position(found));
+    return point && { point, geometry: nodeShape(steps, placed, found) };
   };
 }
 
