@@ -210,6 +210,80 @@ describe("growth with Regions", () => {
   const boundsOf = (bounds: Record<string, number>): Box => ({ minX: bounds.x, minY: bounds.y, maxX: bounds.x + bounds.width, maxY: bounds.y + bounds.height });
   const overlaps = (a: Box, b: Box) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
 
+  it.each([false, true])("keeps wide pictures apart with a shared region: %s", (shared) => {
+    const plan = planGrowth(parseCanvasIntent({
+      canvas: "current", regions: shared ? [{ title: "Screens" }] : [],
+      nodes: ["Flow", "Login"].map(note => place(note, { appearancePicture: "Login.png", width: 600, in: shared ? "Screens" : undefined }))
+    }), { nodes: [] }, undefined, CANVAS, 0);
+    const [a, b] = plan.growth!.nodes;
+    expect(Math.abs(a.x - b.x) >= 600 || Math.abs(a.y - b.y) >= CARD_GEOMETRY.nodeHeight).toBe(true);
+  });
+
+  it("places excerpts and connected marks beyond the picture edge", () => {
+    const plan = planGrowth(parseCanvasIntent({
+      canvas: "current", nodes: [place("Flow", { appearancePicture: "Login.png", width: 600 })],
+      excerpts: [{ mode: "create", note: "Flow", text: "Hello" }],
+      marks: [{ mode: "create", text: "Next", connect: ["Flow"] }]
+    }), { nodes: [] }, undefined, CANVAS, 0);
+    const x = plan.growth!.nodes[0].x + 300 + ANNOTATION_GEOMETRY.reach;
+    expect(plan.intent.excerpts[0]).toMatchObject({ x });
+    expect(plan.intent.marks[0]).toMatchObject({ x });
+  });
+
+  it.each([
+    ["place", false], ["place", true], ["update", false], ["update", true]
+  ] as const)("fits a picture resize and region recolor via %s with continued growth: %s", (mode, continued) => {
+    const first = planGrowth(parseCanvasIntent({
+      canvas: "current", regions: [{ title: "Screens" }],
+      nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width: 220 })]
+    }), { nodes: [] }, undefined, CANVAS, 0);
+    const { x, y } = CANVAS_WORLD_HOME;
+    const canvas = {
+      nodes: [{ id: "flow", title: "Flow", position: { x, y }, bounds: { x: x - 110, y: y - 70, width: 220, height: 140 },
+        pictureSize: { width: 220, height: 110 } }],
+      diagramPrimitives: [group(boxOf(first.intent.primitives[0]), "Screens")]
+    };
+    const resize = parseCanvasIntent({ canvas: "current", regions: [{ title: "Screens", color: "blue" }],
+      nodes: [mode === "place" ? place("Flow", { width: 600 }) : { kind: "note", mode, selector: "Flow", width: 600 }] });
+    const next = planGrowth(resize, canvas, continued ? first.growth : undefined, CANVAS, 1);
+    expect(next.intent.primitives).toMatchObject([{ color: "blue", width: 600 + 2 * pad, height: 330 + 2 * pad }]);
+    expect(canvas.nodes[0].bounds.width).toBe(220);
+  });
+
+  it("uses the updated title width for annotations on an existing picture", () => {
+    const canvas = { nodes: [{ id: "flow", title: "Flow", position: { x: 0, y: 0 },
+      bounds: { x: -110, y: -70, width: 220, height: 140 }, pictureSize: { width: 220, height: 110 } }] };
+    const plan = planGrowth(parseCanvasIntent({
+      canvas: "current", nodes: [{ kind: "note", mode: "update", selector: "Flow", titleWidth: 600 }],
+      excerpts: [{ mode: "create", note: "Flow", text: "Hello" }]
+    }), canvas, undefined, CANVAS, 0);
+    expect(plan.intent.excerpts[0]).toMatchObject({ x: 300 + ANNOTATION_GEOMETRY.reach });
+  });
+
+  it.each([[600, 160], [180, 600]])("reserves room for a %i-point picture and %i-point title", (width, titleWidth) => {
+    const intent = parseCanvasIntent({
+      canvas: "current", regions: [{ title: "Screens" }],
+      nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width, titleWidth })]
+    });
+    const plan = planGrowth(intent, { nodes: [] }, undefined, CANVAS, 0);
+    expect(plan.intent.primitives).toMatchObject([{ kind: "region", width: 600 + 2 * pad }]);
+  });
+
+  it("keeps the measured picture bounds when recoloring a Region", () => {
+    const first = planGrowth(parseCanvasIntent({
+      canvas: "current", regions: [{ title: "Screens" }],
+      nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width: 600 })]
+    }), { nodes: [] }, undefined, CANVAS, 0);
+    const { x, y } = CANVAS_WORLD_HOME;
+    const canvas = {
+      nodes: [{ id: "flow", title: "Flow", position: { x, y }, bounds: { x: x - 300, y: y - 200, width: 600, height: 400 } }],
+      diagramPrimitives: [group(boxOf(first.intent.primitives[0]), "Screens")]
+    };
+    const recolor = parseCanvasIntent({ canvas: "current", regions: [{ title: "Screens", color: "blue" }] });
+    const next = planGrowth(recolor, canvas, first.growth, CANVAS, 1);
+    expect(next.intent.primitives).toMatchObject([{ mode: "update", id: REGION_ID, color: "blue", width: 600 + 2 * pad, height: 400 + 2 * pad }]);
+  });
+
   it("draws a declared Region around its first member in the declared color, then grows it with the next", () => {
     const first = planGrowth(parseCanvasIntent({ canvas: "current", regions: [{ title: "Sync layer", color: "blue" }], nodes: [place("Client", { in: "Sync layer" })] }), { nodes: [] }, undefined, CANVAS, 0);
     const created = first.intent.primitives[0] as Record<string, any>;

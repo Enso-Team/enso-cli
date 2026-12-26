@@ -66,6 +66,18 @@ describe("canvas apply growth", () => {
     expect(state.links).toHaveLength(1);
   });
 
+  it("plans a padded region around a wide picture on a dry run", async () => {
+    fakeBridge();
+    const result = await apply({
+      regions: [{ title: "Screens" }],
+      nodes: [{ kind: "note", mode: "place", note: "Flow", appearancePicture: "Login.png", width: 600, in: "Screens" }]
+    }, "--dry-run");
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout).data.phases).toContainEqual({
+      name: "primitives", operations: [expect.objectContaining({ title: "Screens", width: 720 })]
+    });
+  });
+
   it("writes no turn on a dry run", async () => {
     fakeBridge();
     const result = await apply({ nodes: [{ kind: "note", mode: "place", note: "Client" }] }, "--dry-run");
