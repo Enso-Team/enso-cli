@@ -318,8 +318,8 @@ function readCanvas(context: unknown, changes: CanvasIntent["nodes"] = []): Canv
     return found.length === 1 ? found[0] : undefined;
   };
   for (const change of changes) {
-    if (change.kind !== "note" || change.mode !== "update" || (change.width === undefined && change.titleWidth === undefined)) continue;
-    const node = find(change.selector);
+    if (change.kind !== "note" || change.mode === "remove" || (change.width === undefined && change.titleWidth === undefined)) continue;
+    const node = find(change.mode === "place" ? change.note : change.selector);
     const box = node && contextNodeBox(node);
     if (!node || !box) continue;
     const picture = contextObject(node.pictureSize);

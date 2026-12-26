@@ -230,7 +230,9 @@ describe("growth with Regions", () => {
     expect(plan.intent.marks[0]).toMatchObject({ x });
   });
 
-  it.each([false, true])("fits a picture resize and region recolor in one write with continued growth: %s", (continued) => {
+  it.each([
+    ["place", false], ["place", true], ["update", false], ["update", true]
+  ] as const)("fits a picture resize and region recolor via %s with continued growth: %s", (mode, continued) => {
     const first = planGrowth(parseCanvasIntent({
       canvas: "current", regions: [{ title: "Screens" }],
       nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width: 220 })]
@@ -242,7 +244,7 @@ describe("growth with Regions", () => {
       diagramPrimitives: [group(boxOf(first.intent.primitives[0]), "Screens")]
     };
     const resize = parseCanvasIntent({ canvas: "current", regions: [{ title: "Screens", color: "blue" }],
-      nodes: [{ kind: "note", mode: "update", selector: "Flow", width: 600 }] });
+      nodes: [mode === "place" ? place("Flow", { width: 600 }) : { kind: "note", mode, selector: "Flow", width: 600 }] });
     const next = planGrowth(resize, canvas, continued ? first.growth : undefined, CANVAS, 1);
     expect(next.intent.primitives).toMatchObject([{ color: "blue", width: 600 + 2 * pad, height: 330 + 2 * pad }]);
     expect(canvas.nodes[0].bounds.width).toBe(220);
