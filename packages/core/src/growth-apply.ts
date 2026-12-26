@@ -134,8 +134,12 @@ export function planGrowth(intent: CanvasIntent, context: unknown, previous: Gro
   const annotations = [...canvas.excerpts.flatMap(textBox), ...canvas.marks.filter((mark) => mark.kind !== "strokes").flatMap(textBox)];
   const shapeOf = (key: string): Geometry => {
     const placed = fresh.find(node => node.note === key);
-    const shape = nodeShape(geometry, placed?.appearance ?? older(key)?.appearance ?? canvas.find(key)?.appearance);
-    if (!placed || (placed.appearance && placed.appearance !== "card") || placed.appearancePicture) return shape;
+    const existing = older(key) ?? canvas.find(key);
+    const shape = nodeShape(geometry, placed?.appearance ?? existing?.appearance);
+    const bounds = boundsBox(existing?.bounds);
+    if (bounds) return { ...shape, nodeWidth: bounds.maxX - bounds.minX, nodeHeight: bounds.maxY - bounds.minY };
+    if (placed?.appearancePicture) return { ...shape, nodeWidth: Math.max(shape.nodeWidth, placed.width ?? 0, placed.titleWidth ?? 0) };
+    if (!placed || (placed.appearance && placed.appearance !== "card")) return shape;
     const size = noteCardSize(placed.note.split("/").pop()!.replace(/\.md$/i, ""), placed.detail, placed.fontSize);
     return { ...shape, nodeWidth: size.width, nodeHeight: size.height };
   };

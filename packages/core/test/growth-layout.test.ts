@@ -210,6 +210,30 @@ describe("growth with Regions", () => {
   const boundsOf = (bounds: Record<string, number>): Box => ({ minX: bounds.x, minY: bounds.y, maxX: bounds.x + bounds.width, maxY: bounds.y + bounds.height });
   const overlaps = (a: Box, b: Box) => a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY;
 
+  it.each([[600, 160], [180, 600]])("reserves room for a %i-point picture and %i-point title", (width, titleWidth) => {
+    const intent = parseCanvasIntent({
+      canvas: "current", regions: [{ title: "Screens" }],
+      nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width, titleWidth })]
+    });
+    const plan = planGrowth(intent, { nodes: [] }, undefined, CANVAS, 0);
+    expect(plan.intent.primitives).toMatchObject([{ kind: "region", width: 600 + 2 * pad }]);
+  });
+
+  it("keeps the measured picture bounds when recoloring a Region", () => {
+    const first = planGrowth(parseCanvasIntent({
+      canvas: "current", regions: [{ title: "Screens" }],
+      nodes: [place("Flow", { in: "Screens", appearancePicture: "Login.png", width: 600 })]
+    }), { nodes: [] }, undefined, CANVAS, 0);
+    const { x, y } = CANVAS_WORLD_HOME;
+    const canvas = {
+      nodes: [{ id: "flow", title: "Flow", position: { x, y }, bounds: { x: x - 300, y: y - 200, width: 600, height: 400 } }],
+      diagramPrimitives: [group(boxOf(first.intent.primitives[0]), "Screens")]
+    };
+    const recolor = parseCanvasIntent({ canvas: "current", regions: [{ title: "Screens", color: "blue" }] });
+    const next = planGrowth(recolor, canvas, first.growth, CANVAS, 1);
+    expect(next.intent.primitives).toMatchObject([{ mode: "update", id: REGION_ID, color: "blue", width: 600 + 2 * pad, height: 400 + 2 * pad }]);
+  });
+
   it("draws a declared Region around its first member in the declared color, then grows it with the next", () => {
     const first = planGrowth(parseCanvasIntent({ canvas: "current", regions: [{ title: "Sync layer", color: "blue" }], nodes: [place("Client", { in: "Sync layer" })] }), { nodes: [] }, undefined, CANVAS, 0);
     const created = first.intent.primitives[0] as Record<string, any>;
