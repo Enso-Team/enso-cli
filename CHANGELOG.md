@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/Enso-Team/enso-cli/compare/v0.12.0...v0.12.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **canvas:** leave room for wide pictures when placing notes ([#164](https://github.com/Enso-Team/enso-cli/issues/164)) ([4961fcf](https://github.com/Enso-Team/enso-cli/commit/4961fcf19eebd2e0f4de7ee8f031c772b0e6d3be))
+
 ## [0.12.0](https://github.com/Enso-Team/enso-cli/compare/v0.11.0...v0.12.0) (2026-12-24)
 
 
